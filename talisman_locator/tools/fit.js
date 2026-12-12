@@ -54,6 +54,6 @@ const rounded = {
 writeFileSync(here('defaults/calibration.json'), `${JSON.stringify(rounded, null, 1)}\n`)
 writeFileSync(here('defaults/fingerprints.json'), `${JSON.stringify({
   _note: 'Recorded spots for fingerprint matching. Written by tools/fit.js from calibration/spots.json.',
-  spots: map(s => ({ name: s.name, room: s.room, floor: floorOfZ(s.truth[2]), medians: s.medians }), spots),
+  spots: map(s => ({ name: s.name, room: s.room, floor: floorOfZ(s.truth[2]), at: s.truth, medians: s.medians }), spots),
 }, null, 1)}\n`)
 console.log('wrote defaults/calibration.json', JSON.stringify({ a: rounded.a, b: rounded.b }))

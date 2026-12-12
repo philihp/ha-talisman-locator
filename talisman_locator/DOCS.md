@@ -27,7 +27,7 @@ Home Assistant discovers the result as one device with these sensors:
 4. It solves the position with weighted Levenberg-Marquardt inside that floor.
 5. If the position is outside all rooms, it moves the position into the nearest room.
    A room can claim a strip of a neighbour (`claim` in `rooms.json`, see below).
-6. It compares the readings with the recorded spots in `fingerprints.json`. If the readings are a close match (less than `fingerprint_threshold`), the room of the recorded spot replaces the solver room. This helps in rooms with no scanners nearby.
+6. It compares the readings with the recorded spots in `fingerprints.json`. If the readings are a close match (less than `fingerprint_threshold`), the room of the recorded spot replaces the solver room. This helps in rooms with no scanners nearby. A close match also moves the published position toward the recorded spot (fully at a perfect match, not at all at the threshold). The `position_source` attribute shows `solver`, `blend` or `fingerprint`.
 
 ## Configuration
 
@@ -63,6 +63,6 @@ and `fingerprints.json` to the configuration folder.
 - The front (street side) of 2F and 3F has no scanners. The solver
   cannot put the beacon there. Only a fingerprint match can name those
   rooms. Add scanners there to fix this.
-- The shipped calibration comes from 9 labelled spots, plus 1
-  fingerprint-only spot. Leave-one-out test: room correct 9 of 10,
-  floor correct 10 of 10, median error 1.7 m.
+- The shipped calibration comes from 9 labelled spots, plus 2
+  fingerprint-only spots. Leave-one-out test (solver only): room
+  correct 10 of 11, floor correct 11 of 11, median error 1.8 m.

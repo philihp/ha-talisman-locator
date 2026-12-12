@@ -7,7 +7,7 @@ import mqtt from 'mqtt'
 import { filter, forEach } from 'ramda'
 import { addSample, prune, medians, parseState, updateLatest, withHeld } from './window.js'
 import { estimate, keyOfEntity, mergeHouse } from './locate.js'
-import { mergeSpots } from './fingerprint.js'
+import { blendPosition, mergeSpots } from './fingerprint.js'
 import { renderMap } from './render.js'
 import { discoveryMessages, stateMessage, topics, mapDiscovery, mapKey } from './discovery.js'
 import { identityCalibration } from './calibration.js'
@@ -60,6 +60,7 @@ log(`talisman_locator ${VERSION}: beacon=${beacon}, ${config.scanners.length} sc
 const prefix = `sensor.${beacon}_distance_to_`
 const match = matchFingerprint(config.fingerprints, config.scanners.map(s => keyOfEntity(s.entity)))
 const choose = chooseRoom(options.fingerprint_threshold ?? 1.2)
+const blend = blendPosition(options.fingerprint_threshold ?? 1.2)
 const isOurs = id => id?.startsWith(prefix)
 
 // --- state held by the shell ---
@@ -163,9 +164,10 @@ setInterval(() => {
   const now = Date.now()
   window = prune(now, windowSeconds)(window)
   const meds = withHeld(latest, now, windowSeconds * 10)(medians(window))
-  const est = estimate(config)(meds)
-  const fp = est ? match(meds) : null
-  const choice = est ? choose(est, fp) : null
+  const solved = estimate(config)(meds)
+  const fp = solved ? match(meds) : null
+  const choice = solved ? choose(solved, fp) : null
+  const est = solved ? blend(solved, fp, choice.floor) : null
   if (!client.connected) return
   // While HA data is missing, show the entities as unavailable, not a stale room.
   publish({ topic: t.availability, payload: haUp ? 'online' : 'offline', retain: true })

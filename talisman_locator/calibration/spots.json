@@ -270,6 +270,34 @@
    },
    "calibrate": false,
    "_note": "on the couch, below hand height and next to his body. Used for fingerprint matching only: with it in the distance fit, the leave-one-out test lost \"Den — center, hand height\" (Guest Bath, 3.4 m)."
+  },
+  {
+   "name": "Den — south side, 1.2 m from the south wall, 1.5 m from the east wall, 0.6 m up",
+   "room": "Den",
+   "window": [
+    "2026-12-12T07:12:30Z",
+    "2026-12-12T07:16:30Z"
+   ],
+   "truth": [
+    10.42,
+    3.27,
+    0.61
+   ],
+   "medians": {
+    "den_switch": 2.63,
+    "patio_switch": 5.01,
+    "guest_switch": 3.98,
+    "basement_switch": 5.76,
+    "guest_bath_fan": 4.64,
+    "kitchen_switch": 7.36,
+    "deck_switch": 5.63,
+    "shellyemminig4_d885acefcd70": 8.92,
+    "dining_switch": 14.91,
+    "boudoir_switch_main": 12.26,
+    "lamp_switch": 10.39,
+    "balcony_switch": 10.65
+   },
+   "calibrate": false
   }
  ]
 }
