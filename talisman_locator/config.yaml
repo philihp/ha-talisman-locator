@@ -1,5 +1,5 @@
 name: Talisman Locator
-version: "0.2.5"
+version: "0.3.0"
 slug: talisman_locator
 description: Locate a BLE beacon from Bermuda distance sensors and publish its room and 3D position over MQTT.
 url: https://github.com/philihp/ha-talisman-locator
@@ -14,6 +14,7 @@ services:
   - mqtt:need
 map:
   - addon_config:rw
+  - homeassistant_config:rw
 options:
   beacon: talisman
   window_seconds: 60
@@ -24,3 +25,4 @@ schema:
   window_seconds: int(10,600)
   interval_seconds: int(2,120)
   fingerprint_threshold: float(0,5)
+  house_dir: str?
