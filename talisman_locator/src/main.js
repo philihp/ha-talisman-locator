@@ -1,0 +1,137 @@
+// Add-on entry point: the only impure module.
+// In:  Home Assistant websocket (state_changed for sensor.<beacon>_distance_to_*).
+// Out: MQTT discovery + one JSON state message every interval.
+import { readFileSync, existsSync, copyFileSync } from 'node:fs'
+import { join } from 'node:path'
+import mqtt from 'mqtt'
+import { filter, forEach } from 'ramda'
+import { addSample, prune, medians, parseState, updateLatest, withHeld } from './window.js'
+import { estimate, keyOfEntity } from './locate.js'
+import { discoveryMessages, stateMessage, topics } from './discovery.js'
+import { identityCalibration } from './calibration.js'
+import { matchFingerprint, chooseRoom } from './fingerprint.js'
+
+const VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url))).version
+const TOKEN = process.env.SUPERVISOR_TOKEN
+const CONFIG_DIR = process.env.CONFIG_DIR ?? '/config'
+const SUPERVISOR = process.env.SUPERVISOR_HOST ?? 'supervisor'
+const OPTIONS_FILE = process.env.OPTIONS_FILE ?? '/data/options.json'
+const DEFAULTS_DIR = new URL('../defaults/', import.meta.url).pathname
+
+const log = (...a) => console.log(new Date().toISOString(), ...a)
+const readJson = f => JSON.parse(readFileSync(f, 'utf8'))
+
+const options = existsSync(OPTIONS_FILE) ? readJson(OPTIONS_FILE) : {}
+const beacon = options.beacon ?? 'talisman'
+const windowSeconds = options.window_seconds ?? 60
+const intervalSeconds = options.interval_seconds ?? 10
+
+// Copy the default house files on first start so the user can edit them.
+const ensureFile = name => {
+  const target = join(CONFIG_DIR, name)
+  if (!existsSync(target) && existsSync(join(DEFAULTS_DIR, name))) {
+    copyFileSync(join(DEFAULTS_DIR, name), target)
+    log(`wrote default ${target}`)
+  }
+  return target
+}
+
+const loadConfig = () => {
+  const { floors, rooms } = readJson(ensureFile('rooms.json'))
+  const { scanners } = readJson(ensureFile('scanners.json'))
+  const calFile = ensureFile('calibration.json')
+  const calibration = existsSync(calFile) ? readJson(calFile) : identityCalibration
+  const fpFile = ensureFile('fingerprints.json')
+  const fingerprints = existsSync(fpFile) ? readJson(fpFile).spots : []
+  return { floors, rooms, scanners, calibration, fingerprints, footprint: { min: [0, 0], max: [14, 7.2] } }
+}
+
+const config = loadConfig()
+log(`talisman_locator ${VERSION}: beacon=${beacon}, ${config.scanners.length} scanners, window ${windowSeconds}s`)
+
+const prefix = `sensor.${beacon}_distance_to_`
+const match = matchFingerprint(config.fingerprints, config.scanners.map(s => keyOfEntity(s.entity)))
+const choose = chooseRoom(options.fingerprint_threshold ?? 1.2)
+const isOurs = id => id?.startsWith(prefix)
+
+// --- state held by the shell ---
+let window = []
+let latest = {}
+const push = (entityId, state, t) => {
+  const sample = { key: keyOfEntity(entityId), value: parseState(state), t }
+  window = addSample(sample)(window)
+  latest = updateLatest(sample)(latest)
+}
+
+// --- MQTT ---
+const supervisorGet = async path => {
+  const res = await fetch(`http://${SUPERVISOR}${path}`, { headers: { Authorization: `Bearer ${TOKEN}` } })
+  if (!res.ok) throw new Error(`supervisor ${path}: ${res.status}`)
+  return (await res.json()).data
+}
+
+const mqttCreds = await supervisorGet('/services/mqtt')
+const t = topics(beacon)
+const client = mqtt.connect({
+  host: mqttCreds.host,
+  port: mqttCreds.port,
+  protocol: mqttCreds.ssl ? 'mqtts' : 'mqtt',
+  username: mqttCreds.username,
+  password: mqttCreds.password,
+  will: { topic: t.availability, payload: 'offline', retain: true },
+})
+const publish = ({ topic, payload, retain }) => client.publish(topic, payload, { retain })
+
+client.on('connect', () => {
+  log('mqtt connected')
+  forEach(publish, discoveryMessages(beacon, VERSION))
+  publish({ topic: t.availability, payload: 'online', retain: true })
+})
+client.on('error', e => log('mqtt error', e.message))
+
+// --- Home Assistant websocket ---
+const connectHa = (attempt = 0) => {
+  const ws = new WebSocket(`ws://${SUPERVISOR}/core/websocket`)
+  let id = 1
+  const send = msg => ws.send(JSON.stringify({ id: id++, ...msg }))
+  ws.addEventListener('message', ({ data }) => {
+    const msg = JSON.parse(data)
+    if (msg.type === 'auth_required') ws.send(JSON.stringify({ type: 'auth', access_token: TOKEN }))
+    else if (msg.type === 'auth_ok') {
+      log('ha connected')
+      attempt = 0
+      send({ type: 'get_states' })
+      send({ type: 'subscribe_events', event_type: 'state_changed' })
+    } else if (msg.type === 'result' && Array.isArray(msg.result)) {
+      const now = Date.now()
+      forEach(s => push(s.entity_id, s.state, now), filter(s => isOurs(s.entity_id), msg.result))
+    } else if (msg.type === 'event') {
+      const { entity_id: eid, new_state: ns } = msg.event.data
+      if (isOurs(eid) && ns) push(eid, ns.state, Date.parse(ns.last_updated) || Date.now())
+    }
+  })
+  ws.addEventListener('close', () => {
+    const wait = Math.min(60, 2 ** attempt)
+    log(`ha websocket closed, retry in ${wait}s`)
+    setTimeout(() => connectHa(attempt + 1), wait * 1000)
+  })
+  ws.addEventListener('error', e => log('ha websocket error', e.message ?? e))
+}
+connectHa()
+
+// --- tick ---
+setInterval(() => {
+  const now = Date.now()
+  window = prune(now, windowSeconds)(window)
+  const meds = withHeld(latest)(medians(window))
+  const est = estimate(config)(meds)
+  const fp = est ? match(meds) : null
+  if (client.connected) publish(stateMessage(beacon, est, now, est ? choose(est, fp) : null, fp))
+}, intervalSeconds * 1000)
+
+const stop = () => {
+  publish({ topic: t.availability, payload: 'offline', retain: true })
+  client.end(false, {}, () => process.exit(0))
+}
+process.on('SIGTERM', stop)
+process.on('SIGINT', stop)
