@@ -5,6 +5,11 @@
    "name": "Kitchen — center",
    "room": "Kitchen",
    "floor": "2F",
+   "at": [
+    10.55,
+    4.03,
+    4
+   ],
    "medians": {
     "kitchen_switch": 7.36,
     "deck_switch": 5.53,
@@ -20,6 +25,11 @@
    "name": "Kitchen — at Dining door",
    "room": "Kitchen",
    "floor": "2F",
+   "at": [
+    9.1,
+    3,
+    4
+   ],
    "medians": {
     "kitchen_switch": 0.89,
     "deck_switch": 4.81,
@@ -39,6 +49,11 @@
    "name": "Dining — at Kitchen door (on table, 1 m in)",
    "room": "Dining",
    "floor": "2F",
+   "at": [
+    7.9,
+    3,
+    3.75
+   ],
    "medians": {
     "kitchen_switch": 4.3,
     "deck_switch": 8.58,
@@ -59,6 +74,11 @@
    "name": "Dining — center",
    "room": "Dining",
    "floor": "2F",
+   "at": [
+    6.6,
+    1.9,
+    3.75
+   ],
    "medians": {
     "kitchen_switch": 3.29,
     "deck_switch": 8.86,
@@ -79,6 +99,11 @@
    "name": "Study — center",
    "room": "Study",
    "floor": "2F",
+   "at": [
+    7.7,
+    5.5,
+    4
+   ],
    "medians": {
     "kitchen_switch": 8.58,
     "deck_switch": 10,
@@ -100,6 +125,11 @@
    "name": "Den — center, hand height",
    "room": "Den",
    "floor": "1F",
+   "at": [
+    10.55,
+    4.03,
+    1
+   ],
    "medians": {
     "basement_switch": 6.712,
     "guest_switch": 12.196,
@@ -118,6 +148,11 @@
    "name": "Foyer — assumed center (exact spot not given), hand height",
    "room": "Foyer",
    "floor": "2F",
+   "at": [
+    2.8,
+    5.6,
+    4
+   ],
    "medians": {
     "basement_switch": 18.478,
     "guest_bath_fan": 13.594,
@@ -136,6 +171,11 @@
    "name": "Kitchen — counter by Deck Switch, 0.5 m from wall",
    "room": "Kitchen",
    "floor": "2F",
+   "at": [
+    11.65,
+    4.03,
+    3.9
+   ],
    "medians": {
     "basement_switch": 13.178,
     "guest_switch": 15.264,
@@ -156,6 +196,11 @@
    "name": "Primary — center, hand height",
    "room": "Primary",
    "floor": "3F",
+   "at": [
+    10.55,
+    4.03,
+    7
+   ],
    "medians": {
     "den_switch": 18.478,
     "patio_switch": 20.011,
@@ -174,6 +219,11 @@
    "name": "Den — couch, middle of the room (his usual seat)",
    "room": "Den",
    "floor": "1F",
+   "at": [
+    10.55,
+    4.03,
+    0.5
+   ],
    "medians": {
     "shellyemminig4_d885acefcd70": 14.35,
     "kitchen_switch": 9.82,
@@ -187,6 +237,30 @@
     "guest_switch": 8.67,
     "guest_bath_fan": 7.36,
     "balcony_switch": 15.26
+   }
+  },
+  {
+   "name": "Den — south side, 1.2 m from the south wall, 1.5 m from the east wall, 0.6 m up",
+   "room": "Den",
+   "floor": "1F",
+   "at": [
+    10.42,
+    3.27,
+    0.61
+   ],
+   "medians": {
+    "den_switch": 2.63,
+    "patio_switch": 5.01,
+    "guest_switch": 3.98,
+    "basement_switch": 5.76,
+    "guest_bath_fan": 4.64,
+    "kitchen_switch": 7.36,
+    "deck_switch": 5.63,
+    "shellyemminig4_d885acefcd70": 8.92,
+    "dining_switch": 14.91,
+    "boudoir_switch_main": 12.26,
+    "lamp_switch": 10.39,
+    "balcony_switch": 10.65
    }
   }
  ]

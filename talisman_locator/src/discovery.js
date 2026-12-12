@@ -66,6 +66,7 @@ export const stateMessage = (beacon, est, now, choice = null, match = null) => (
       x: round(est.position[0]),
       y: round(est.position[1]),
       z: round(est.position[2]),
+      position_source: est.positionSource ?? 'solver',
       rms: round(est.rms),
       scanners: est.scanners,
       nearest: est.nearest,
