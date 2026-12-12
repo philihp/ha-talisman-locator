@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.5
+
+- Recorded spots now keep their position (`at` in `fingerprints.json`).
+  When the live readings match a spot, the published position moves
+  toward that spot: fully at a perfect match, not at all at
+  `fingerprint_threshold`. A new `position_source` attribute says
+  `solver`, `blend` or `fingerprint`. This fixes places where one
+  scanner reads much closer than it is, so trilateration alone is wrong.
+- New recorded spot: the south side of the Den (1.2 m from the south
+  wall, 1.5 m from the east wall, 0.6 m up). There the Den Switch reads
+  about 1.7 m instead of the true 3.0 m. The other labelled spots confirm
+  that the switch position is correct, so this spot is a fingerprint only.
+- Shipped spots now also fill missing keys (such as `at`) in a spot of
+  the same name in the config folder copy.
+
 ## 0.2.4
 
 - Room bias: a room in `rooms.json` can claim a strip of a neighbour with

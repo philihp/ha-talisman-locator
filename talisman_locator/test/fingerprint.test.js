@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { chooseRoom, matchFingerprint, mergeSpots } from '../src/fingerprint.js'
+import { blendPosition, chooseRoom, matchFingerprint, mergeSpots } from '../src/fingerprint.js'
 
 const { spots } = JSON.parse(readFileSync(new URL('../defaults/fingerprints.json', import.meta.url), 'utf8'))
 
@@ -30,6 +30,16 @@ test('chooseRoom uses the fingerprint only for a close match', () => {
 })
 
 test('mergeSpots adds shipped spots the user file lacks, and keeps the user spot on a name clash', () => {
-  const m = mergeSpots([{ name: 'a', room: 'X' }, { name: 'b', room: 'Y' }], [{ name: 'a', room: 'Z' }])
-  assert.deepEqual(m, [{ name: 'a', room: 'Z' }, { name: 'b', room: 'Y' }])
+  const m = mergeSpots([{ name: 'a', room: 'X', at: [1, 2, 3] }, { name: 'b', room: 'Y' }], [{ name: 'a', room: 'Z' }])
+  assert.deepEqual(m, [{ name: 'a', room: 'Z', at: [1, 2, 3] }, { name: 'b', room: 'Y' }])
+})
+
+test('blendPosition moves the position toward a close match only', () => {
+  const est = { position: [0, 0, 0] }
+  const at = [10, 4, 2]
+  assert.deepEqual(blendPosition(1.2)(est, { at, floor: '1F', distance: 0 }, '1F').position, [10, 4, 2])
+  assert.deepEqual(blendPosition(1.2)(est, { at, floor: '1F', distance: 0.6 }, '1F').position, [5, 2, 1])
+  assert.deepEqual(blendPosition(1.2)(est, { at, floor: '1F', distance: 1.5 }, '1F').position, [0, 0, 0])
+  assert.deepEqual(blendPosition(1.2)(est, { at, floor: '2F', distance: 0 }, '1F').position, [0, 0, 0])
+  assert.deepEqual(blendPosition(1.2)(est, { floor: '1F', distance: 0 }, '1F').position, [0, 0, 0])
 })
