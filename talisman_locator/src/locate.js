@@ -54,3 +54,15 @@ export const estimate = config => medians => {
     nearest: near.key,
   }
 }
+
+// Fill keys that an older copy of rooms.json in the config folder lacks
+// (footprint, per-room labelAt) from the shipped defaults. The user's own
+// values always win.
+export const mergeHouse = (defaults, user) => ({
+  ...defaults,
+  ...user,
+  rooms: map(r => {
+    const d = find(x => x.name === r.name && x.floor === r.floor, defaults.rooms ?? [])
+    return d ? { ...d, ...r } : r
+  }, user.rooms ?? defaults.rooms),
+})

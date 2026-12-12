@@ -1,0 +1,33 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { renderMap } from '../src/render.js'
+import { mergeHouse } from '../src/locate.js'
+
+const load = p => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'))
+const house = load('defaults/rooms.json')
+const { scanners } = load('defaults/scanners.json')
+
+test('renderMap draws every room, the scanners and the beacon', () => {
+  const svg = renderMap(house, scanners, { room: 'Den', floor: '1F', position: [9.5, 4.8, 2.2], updated: '00:44' })
+  assert.ok(svg.startsWith('<svg xmlns='))
+  assert.equal((svg.match(/<polygon class=/g) || []).length, house.rooms.length)
+  assert.equal((svg.match(/class="here"/g) || []).length, 1)
+  assert.ok(svg.includes('Den · 1F · 00:44'))
+  assert.ok(svg.includes('fill="#D85A30"'))
+  writeFileSync('/tmp/talisman_map_test.svg', svg)
+})
+
+test('renderMap with no estimate has no marker and says so', () => {
+  const svg = renderMap(house, scanners, null)
+  assert.ok(!svg.includes('class="here"'))
+  assert.ok(svg.includes('Not heard by any scanner'))
+})
+
+test('mergeHouse keeps user values and fills missing keys from defaults', () => {
+  const user = { floors: house.floors, rooms: [{ name: 'Study', floor: '2F', poly: [[0, 0], [1, 0], [1, 1]] }] }
+  const m = mergeHouse(house, user)
+  assert.deepEqual(m.footprint, house.footprint)
+  assert.deepEqual(m.rooms[0].poly, [[0, 0], [1, 0], [1, 1]])
+  assert.deepEqual(m.rooms[0].labelAt, [7.8, 5.4])
+})

@@ -4,7 +4,7 @@ import { map } from 'ramda'
 
 export const topics = beacon => {
   const base = `talisman_locator/${beacon}`
-  return { base, state: `${base}/state`, availability: `${base}/availability` }
+  return { base, state: `${base}/state`, availability: `${base}/availability`, map: `${base}/map` }
 }
 
 const round = (v, places = 2) => (v == null ? null : Math.round(v * 10 ** places) / 10 ** places)
@@ -19,15 +19,17 @@ const entities = [
   { field: 'scanners', name: 'Scanners heard', icon: 'mdi:access-point', measurement: true, diagnostic: true },
 ]
 
+const deviceOf = (beacon, version) => ({
+  identifiers: [`talisman_locator_${beacon}`],
+  name: `${beacon[0].toUpperCase()}${beacon.slice(1)} locator`,
+  manufacturer: 'talisman_locator add-on',
+  model: 'BLE trilateration',
+  sw_version: version,
+})
+
 export const discoveryMessages = (beacon, version) => {
   const t = topics(beacon)
-  const device = {
-    identifiers: [`talisman_locator_${beacon}`],
-    name: `${beacon[0].toUpperCase()}${beacon.slice(1)} locator`,
-    manufacturer: 'talisman_locator add-on',
-    model: 'BLE trilateration',
-    sw_version: version,
-  }
+  const device = deviceOf(beacon, version)
   return map(e => ({
     topic: `homeassistant/sensor/talisman_locator_${beacon}_${e.field}/config`,
     retain: true,
@@ -72,3 +74,23 @@ export const stateMessage = (beacon, est, now, choice = null, match = null) => (
     }
     : { room: 'not_home', floor: null, x: null, y: null, z: null, rms: null, scanners: 0, updated: new Date(now).toISOString() }),
 })
+
+// MQTT image entity that shows the rendered house map (SVG).
+export const mapDiscovery = (beacon, version) => ({
+  topic: `homeassistant/image/talisman_locator_${beacon}_map/config`,
+  retain: true,
+  payload: JSON.stringify({
+    name: 'Map',
+    unique_id: `talisman_locator_${beacon}_map`,
+    object_id: `${beacon}_locator_map`,
+    image_topic: topics(beacon).map,
+    content_type: 'image/svg+xml',
+    availability_topic: topics(beacon).availability,
+    device: deviceOf(beacon, version),
+  }),
+})
+
+// A key that changes only when the map would look different.
+export const mapKey = est => (est
+  ? `${est.floor}|${est.room}|${Math.round(est.position[0] * 4)}|${Math.round(est.position[1] * 4)}`
+  : 'none')

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { map } from 'ramda'
-import { discoveryMessages, stateMessage, topics } from '../src/discovery.js'
+import { discoveryMessages, mapDiscovery, mapKey, stateMessage, topics } from '../src/discovery.js'
 
 test('discovery gives one retained config per entity, all on one device', () => {
   const msgs = discoveryMessages('talisman', '0.1.0')
@@ -23,4 +23,18 @@ test('state message rounds the position', () => {
 
 test('no estimate publishes not_home', () => {
   assert.equal(JSON.parse(stateMessage('talisman', null, 0).payload).room, 'not_home')
+})
+
+test('map discovery is an SVG image entity on the same device', () => {
+  const p = JSON.parse(mapDiscovery('talisman', '0.2.0').payload)
+  assert.equal(p.content_type, 'image/svg+xml')
+  assert.equal(p.image_topic, 'talisman_locator/talisman/map')
+  assert.equal(p.device.identifiers[0], 'talisman_locator_talisman')
+})
+
+test('mapKey ignores small moves but sees a room change', () => {
+  const a = { floor: '2F', room: 'Study', position: [7.50, 6.20, 3.9] }
+  assert.equal(mapKey(a), mapKey({ ...a, position: [7.55, 6.18, 4.0] }))
+  assert.notEqual(mapKey(a), mapKey({ ...a, room: 'Foyer' }))
+  assert.equal(mapKey(null), 'none')
 })

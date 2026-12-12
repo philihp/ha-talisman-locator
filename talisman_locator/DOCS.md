@@ -12,6 +12,7 @@ Home Assistant discovers the result as one device with these sensors:
 | X, Y, Z | Position in metres. X is from the front (east) wall to the rear. Y is from the south wall to the north. Z is height above the 1F floor. |
 | Fit error | RMS residual of the solver, in metres (diagnostic) |
 | Scanners heard | Number of scanners in the calculation (diagnostic) |
+| Map (image) | Isometric map of the house. The room of the beacon is highlighted and the beacon is a dot. Show it with a Picture entity card. |
 
 ## Requirements
 

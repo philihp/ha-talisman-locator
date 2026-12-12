@@ -71,6 +71,9 @@ test('main publishes discovery and a Den estimate, then goes offline on SIGTERM'
   assert.equal(state.floor, '1F')
   assert.equal(seen['talisman_locator/talisman/availability'], 'online')
   assert.ok(seen['homeassistant/sensor/talisman_locator_talisman_room/config'])
+  assert.ok(seen['homeassistant/image/talisman_locator_talisman_map/config'])
+  assert.ok(seen['talisman_locator/talisman/map']?.startsWith('<svg'))
+  assert.ok(seen['talisman_locator/talisman/map'].includes('class="here"'))
   // The default house files were copied for the user to edit.
   assert.ok(JSON.parse(readFileSync(join(dir, 'scanners.json'), 'utf8')).scanners.length > 0)
 
