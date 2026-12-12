@@ -30,7 +30,13 @@ test('medians per key skip null values', () => {
 
 test('withHeld fills scanners missing from the window, but not lost ones', () => {
   const latest = reduce((l, s) => updateLatest(s)(l), {}, [
-    { key: 'a', value: 3 }, { key: 'b', value: 7 }, { key: 'c', value: 4 }, { key: 'c', value: null },
+    { key: 'a', value: 3, t: 1000 }, { key: 'b', value: 7, t: 1000 }, { key: 'c', value: 4, t: 1000 }, { key: 'c', value: null, t: 2000 },
   ])
-  assert.deepEqual(withHeld(latest)({ a: 2 }), { a: 2, b: 7 })
+  assert.deepEqual(withHeld(latest, 5000)({ a: 2 }), { a: 2, b: 7 })
+})
+
+test('withHeld drops held values older than holdSeconds', () => {
+  const latest = updateLatest({ key: 'b', value: 7, t: 0 })({})
+  assert.deepEqual(withHeld(latest, 599_000, 600)({}), { b: 7 })
+  assert.deepEqual(withHeld(latest, 601_000, 600)({}), {})
 })

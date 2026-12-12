@@ -21,11 +21,16 @@ export const medians = pipe(
 
 // HA sends no state_changed event when a value repeats, so a scanner that
 // reports the same distance for longer than the window would drop out.
-// Keep the latest value per scanner and use it when the window has none.
-export const updateLatest = ({ key, value }) => latest => ({ ...latest, [key]: value })
+// Keep the latest value per scanner and use it when the window has none,
+// but only while it is younger than holdSeconds: an old value must never
+// stand in for live data (for example while the HA connection is down).
+export const updateLatest = ({ key, value, t }) => latest => ({ ...latest, [key]: { value, t } })
 
-export const withHeld = latest => meds => ({
-  ...reject(v => isNil(v) || !Number.isFinite(v), latest),
+export const withHeld = (latest, now, holdSeconds = 600) => meds => ({
+  ...map(prop('value'), reject(
+    ({ value, t }) => isNil(value) || !Number.isFinite(value) || t < now - holdSeconds * 1000,
+    latest,
+  )),
   ...meds,
 })
 

@@ -97,16 +97,41 @@ client.on('connect', () => {
 client.on('error', e => log('mqtt error', e.message))
 
 // --- Home Assistant websocket ---
+// Reconnect after any close or error, with backoff up to 60 s. A watchdog
+// forces a reconnect when no event has come for 2 minutes (HA sends many
+// state_changed events a minute, so silence means a dead connection).
+let ha = null
+let lastHaMessageAt = 0
+let haUp = false
+
 const connectHa = (attempt = 0) => {
   const ws = new WebSocket(`ws://${SUPERVISOR}/core/websocket`)
+  ha = ws
   let id = 1
+  let retried = false
+  const retry = why => {
+    if (retried) return
+    retried = true
+    haUp = false
+    try { ws.close() } catch { /* already closed */ }
+    const wait = Math.min(60, 2 ** attempt)
+    log(`ha websocket ${why}, retry in ${wait}s`)
+    setTimeout(() => connectHa(attempt + 1), wait * 1000)
+  }
   const send = msg => ws.send(JSON.stringify({ id: id++, ...msg }))
   ws.addEventListener('message', ({ data }) => {
+    lastHaMessageAt = Date.now()
     const msg = JSON.parse(data)
     if (msg.type === 'auth_required') ws.send(JSON.stringify({ type: 'auth', access_token: TOKEN }))
+    else if (msg.type === 'auth_invalid') retry('auth invalid')
     else if (msg.type === 'auth_ok') {
       log('ha connected')
       attempt = 0
+      haUp = true
+      // Readings from before a disconnect are stale: start the window again
+      // from the states that get_states returns.
+      window = []
+      latest = {}
       send({ type: 'get_states' })
       send({ type: 'subscribe_events', event_type: 'state_changed' })
     } else if (msg.type === 'result' && Array.isArray(msg.result)) {
@@ -117,24 +142,30 @@ const connectHa = (attempt = 0) => {
       if (isOurs(eid) && ns) push(eid, ns.state, Date.parse(ns.last_updated) || Date.now())
     }
   })
-  ws.addEventListener('close', () => {
-    const wait = Math.min(60, 2 ** attempt)
-    log(`ha websocket closed, retry in ${wait}s`)
-    setTimeout(() => connectHa(attempt + 1), wait * 1000)
-  })
-  ws.addEventListener('error', e => log('ha websocket error', e.message ?? e))
+  ws.addEventListener('close', () => retry('closed'))
+  ws.addEventListener('error', e => retry(`error: ${e.message ?? e.type ?? e}`))
 }
 connectHa()
+
+setInterval(() => {
+  if (haUp && Date.now() - lastHaMessageAt > 120_000) {
+    log('ha websocket silent for 2 minutes, reconnecting')
+    ha?.dispatchEvent(new Event('close'))
+  }
+}, 30_000)
 
 // --- tick ---
 setInterval(() => {
   const now = Date.now()
   window = prune(now, windowSeconds)(window)
-  const meds = withHeld(latest)(medians(window))
+  const meds = withHeld(latest, now, windowSeconds * 10)(medians(window))
   const est = estimate(config)(meds)
   const fp = est ? match(meds) : null
   const choice = est ? choose(est, fp) : null
   if (!client.connected) return
+  // While HA data is missing, show the entities as unavailable, not a stale room.
+  publish({ topic: t.availability, payload: haUp ? 'online' : 'offline', retain: true })
+  if (!haUp) return
   publish(stateMessage(beacon, est, now, choice, fp))
   // Redraw the map only when the room, floor or rounded position changes,
   // and at least every 5 minutes so the caption time stays fresh.
