@@ -5,6 +5,7 @@
   "type": "module",
   "main": "src/main.js",
   "private": true,
+  "license": "MIT",
   "scripts": {
     "start": "node src/main.js",
     "test": "node --test",
