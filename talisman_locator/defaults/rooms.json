@@ -55,7 +55,11 @@
      7.2
     ]
    ],
-   "_note": "north-front (north-east) corner: tiled porch, then inside along the north wall over the stairs up to the closet line"
+   "_note": "north-front (north-east) corner: tiled porch, then inside along the north wall over the stairs up to the closet line",
+   "labelAt": [
+    2.2,
+    6.55
+   ]
   },
   {
    "name": "Guest",
@@ -224,7 +228,11 @@
      7.2
     ]
    ],
-   "_note": "includes its former closet (merged); no stairs patch"
+   "_note": "includes its former closet (merged); no stairs patch",
+   "labelAt": [
+    2.8,
+    5.6
+   ]
   },
   {
    "name": "Dining",
@@ -299,7 +307,11 @@
      5.3
     ]
    ],
-   "_note": "bedroom 3; includes the former pantry (merged); L shape around the Powder room"
+   "_note": "bedroom 3; includes the former pantry (merged); L shape around the Powder room",
+   "labelAt": [
+    7.8,
+    5.4
+   ]
   },
   {
    "name": "Kitchen",
@@ -517,5 +529,39 @@
   "Guest",
   "Guest Bath",
   "Den"
+ ],
+ "footprint": [
+  [
+   0,
+   0
+  ],
+  [
+   8.9,
+   0
+  ],
+  [
+   8.9,
+   2.05
+  ],
+  [
+   12.2,
+   2.05
+  ],
+  [
+   12.2,
+   6.0
+  ],
+  [
+   8.9,
+   6.0
+  ],
+  [
+   8.9,
+   7.2
+  ],
+  [
+   0,
+   7.2
+  ]
  ]
 }

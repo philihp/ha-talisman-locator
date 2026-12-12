@@ -6,8 +6,9 @@ import { join } from 'node:path'
 import mqtt from 'mqtt'
 import { filter, forEach } from 'ramda'
 import { addSample, prune, medians, parseState, updateLatest, withHeld } from './window.js'
-import { estimate, keyOfEntity } from './locate.js'
-import { discoveryMessages, stateMessage, topics } from './discovery.js'
+import { estimate, keyOfEntity, mergeHouse } from './locate.js'
+import { renderMap } from './render.js'
+import { discoveryMessages, stateMessage, topics, mapDiscovery, mapKey } from './discovery.js'
 import { identityCalibration } from './calibration.js'
 import { matchFingerprint, chooseRoom } from './fingerprint.js'
 
@@ -39,13 +40,14 @@ const ensureFile = name => {
 }
 
 const loadConfig = () => {
-  const { floors, rooms } = readJson(ensureFile('rooms.json'))
+  const house = mergeHouse(readJson(join(DEFAULTS_DIR, 'rooms.json')), readJson(ensureFile('rooms.json')))
+  const { floors, rooms } = house
   const { scanners } = readJson(ensureFile('scanners.json'))
   const calFile = ensureFile('calibration.json')
   const calibration = existsSync(calFile) ? readJson(calFile) : identityCalibration
   const fpFile = ensureFile('fingerprints.json')
   const fingerprints = existsSync(fpFile) ? readJson(fpFile).spots : []
-  return { floors, rooms, scanners, calibration, fingerprints, footprint: { min: [0, 0], max: [14, 7.2] } }
+  return { house, floors, rooms, scanners, calibration, fingerprints, footprint: { min: [0, 0], max: [14, 7.2] } }
 }
 
 const config = loadConfig()
@@ -59,6 +61,8 @@ const isOurs = id => id?.startsWith(prefix)
 // --- state held by the shell ---
 let window = []
 let latest = {}
+let lastMap = null
+let lastMapAt = 0
 const push = (entityId, state, t) => {
   const sample = { key: keyOfEntity(entityId), value: parseState(state), t }
   window = addSample(sample)(window)
@@ -86,7 +90,8 @@ const publish = ({ topic, payload, retain }) => client.publish(topic, payload, {
 
 client.on('connect', () => {
   log('mqtt connected')
-  forEach(publish, discoveryMessages(beacon, VERSION))
+  forEach(publish, [...discoveryMessages(beacon, VERSION), mapDiscovery(beacon, VERSION)])
+  lastMap = null
   publish({ topic: t.availability, payload: 'online', retain: true })
 })
 client.on('error', e => log('mqtt error', e.message))
@@ -128,7 +133,20 @@ setInterval(() => {
   const meds = withHeld(latest)(medians(window))
   const est = estimate(config)(meds)
   const fp = est ? match(meds) : null
-  if (client.connected) publish(stateMessage(beacon, est, now, est ? choose(est, fp) : null, fp))
+  const choice = est ? choose(est, fp) : null
+  if (!client.connected) return
+  publish(stateMessage(beacon, est, now, choice, fp))
+  // Redraw the map only when the room, floor or rounded position changes,
+  // and at least every 5 minutes so the caption time stays fresh.
+  const shown = est ? { ...est, room: choice.room, floor: choice.floor } : null
+  const key = mapKey(shown)
+  if (key !== lastMap || now - lastMapAt > 300_000) {
+    const hhmm = new Date(now).toISOString().slice(11, 16)
+    const svg = renderMap(config.house, config.scanners, shown && { ...shown, updated: `${hhmm} UTC` })
+    publish({ topic: t.map, payload: svg, retain: true })
+    lastMap = key
+    lastMapAt = now
+  }
 }, intervalSeconds * 1000)
 
 const stop = () => {
