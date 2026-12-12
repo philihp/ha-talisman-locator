@@ -11,10 +11,13 @@ const { scanners } = load('defaults/scanners.json')
 test('renderMap draws every room, the scanners and the beacon', () => {
   const svg = renderMap(house, scanners, { room: 'Den', floor: '1F', position: [9.5, 4.8, 2.2], updated: '00:44' })
   assert.ok(svg.startsWith('<svg xmlns='))
-  assert.equal((svg.match(/<polygon class=/g) || []).length, house.rooms.length)
+  assert.equal((svg.match(/<polygon class="(?:teal|gray|out|here)"/g) || []).length, house.rooms.length)
   assert.equal((svg.match(/class="here"/g) || []).length, 1)
   assert.ok(svg.includes('Den · 1F · 00:44'))
-  assert.ok(svg.includes('fill="#D85A30"'))
+  assert.ok(svg.includes('class="pin"'))
+  assert.ok(svg.includes('prefers-color-scheme:dark'))
+  // No hard-coded fills outside the style block, so dark mode reaches everything.
+  assert.ok(!/<(?:polygon|circle|rect)[^>]*fill="#/.test(svg))
   writeFileSync('/tmp/talisman_map_test.svg', svg)
 })
 
