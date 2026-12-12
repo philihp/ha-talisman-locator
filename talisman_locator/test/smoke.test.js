@@ -66,7 +66,7 @@ test('main publishes discovery and a Den estimate, then goes offline on SIGTERM'
 
   const child = spawn(process.execPath, ['src/main.js'], {
     cwd: new URL('..', import.meta.url).pathname,
-    env: { ...process.env, SUPERVISOR_TOKEN: 't', SUPERVISOR_HOST: `127.0.0.1:${httpPort}`, CONFIG_DIR: dir, OPTIONS_FILE: join(dir, 'options.json') },
+    env: { ...process.env, SUPERVISOR_TOKEN: 't', SUPERVISOR_HOST: `127.0.0.1:${httpPort}`, CONFIG_DIR: dir, HOUSE_DIR: join(dir, 'house'), OPTIONS_FILE: join(dir, 'options.json') },
     stdio: 'inherit',
   })
 
@@ -94,8 +94,9 @@ test('main publishes discovery and a Den estimate, then goes offline on SIGTERM'
   assert.ok(await waitFor(() => JSON.parse(seen['talisman_locator/talisman/state'] ?? '{}').room === 'Primary', 150), 'did not recover after HA restart')
   assert.equal(seen['talisman_locator/talisman/availability'], 'online')
 
-  // The default house files were copied for the user to edit.
-  assert.ok(JSON.parse(readFileSync(join(dir, 'scanners.json'), 'utf8')).scanners.length > 0)
+  // The house files were written for the user to edit.
+  assert.ok(readFileSync(join(dir, 'house', 'scanners.yaml'), 'utf8').includes('Den Switch'))
+  assert.ok(readFileSync(join(dir, 'house', 'spots.yaml'), 'utf8').includes('Den — couch'))
 
   child.kill('SIGTERM')
   await once(child, 'exit')

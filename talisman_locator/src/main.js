@@ -1,17 +1,16 @@
 // Add-on entry point: the only impure module.
 // In:  Home Assistant websocket (state_changed for sensor.<beacon>_distance_to_*).
 // Out: MQTT discovery + one JSON state message every interval.
-import { readFileSync, existsSync, copyFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { readFileSync, existsSync } from 'node:fs'
 import mqtt from 'mqtt'
 import { filter, forEach } from 'ramda'
 import { addSample, prune, medians, parseState, updateLatest, withHeld } from './window.js'
-import { estimate, keyOfEntity, mergeHouse } from './locate.js'
-import { blendPosition, mergeSpots } from './fingerprint.js'
+import { estimate, keyOfEntity } from './locate.js'
+import { blendPosition, matchFingerprint, chooseRoom } from './fingerprint.js'
 import { renderMap } from './render.js'
 import { discoveryMessages, stateMessage, topics, mapDiscovery, mapKey } from './discovery.js'
-import { identityCalibration } from './calibration.js'
-import { matchFingerprint, chooseRoom } from './fingerprint.js'
+import { boundsOf, fitHouse } from './fit.js'
+import { ensureHouseDir, readHouseDir, versionOf } from './house.js'
 
 const VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url))).version
 const S6_ENV = '/run/s6/container_environment/SUPERVISOR_TOKEN'
@@ -20,7 +19,6 @@ const TOKEN = process.env.SUPERVISOR_TOKEN
 const CONFIG_DIR = process.env.CONFIG_DIR ?? '/config'
 const SUPERVISOR = process.env.SUPERVISOR_HOST ?? 'supervisor'
 const OPTIONS_FILE = process.env.OPTIONS_FILE ?? '/data/options.json'
-const DEFAULTS_DIR = new URL('../defaults/', import.meta.url).pathname
 
 const log = (...a) => console.log(new Date().toISOString(), ...a)
 const readJson = f => JSON.parse(readFileSync(f, 'utf8'))
@@ -30,35 +28,46 @@ const beacon = options.beacon ?? 'talisman'
 const windowSeconds = options.window_seconds ?? 60
 const intervalSeconds = options.interval_seconds ?? 10
 
-// Copy the default house files on first start so the user can edit them.
-const ensureFile = name => {
-  const target = join(CONFIG_DIR, name)
-  if (!existsSync(target) && existsSync(join(DEFAULTS_DIR, name))) {
-    copyFileSync(join(DEFAULTS_DIR, name), target)
-    log(`wrote default ${target}`)
-  }
-  return target
-}
+// The house files live in HOUSE_DIR (talisman_locator/ in the Home
+// Assistant config folder). On the first start, the add-on writes them from
+// the shipped seed and from the files of an older version in CONFIG_DIR.
+const HOUSE_DIR = options.house_dir ?? process.env.HOUSE_DIR ?? '/homeassistant/talisman_locator'
 
 const loadConfig = () => {
-  const house = mergeHouse(readJson(join(DEFAULTS_DIR, 'rooms.json')), readJson(ensureFile('rooms.json')))
-  const { floors, rooms } = house
-  const { scanners } = readJson(ensureFile('scanners.json'))
-  const calFile = ensureFile('calibration.json')
-  const calibration = existsSync(calFile) ? readJson(calFile) : identityCalibration
-  const fpFile = ensureFile('fingerprints.json')
-  const fingerprints = mergeSpots(
-    readJson(join(DEFAULTS_DIR, 'fingerprints.json')).spots,
-    existsSync(fpFile) ? readJson(fpFile).spots : [],
-  )
-  return { house, floors, rooms, scanners, calibration, fingerprints, footprint: { min: [0, 0], max: [14, 7.2] } }
+  const { house, scanners, spots } = readHouseDir(HOUSE_DIR)
+  const { calibration, fingerprints } = fitHouse(house, scanners, spots)
+  return {
+    house, floors: house.floors, rooms: house.rooms, scanners, calibration, fingerprints,
+    footprint: boundsOf(house.rooms),
+  }
 }
 
-const config = loadConfig()
-log(`talisman_locator ${VERSION}: beacon=${beacon}, ${config.scanners.length} scanners, window ${windowSeconds}s, supervisor token ${TOKEN ? 'present' : 'MISSING'}`)
+const written = ensureHouseDir(HOUSE_DIR, CONFIG_DIR)
+if (written.length) log(`wrote ${written.join(', ')} to ${HOUSE_DIR}`)
+let config = loadConfig()
+let houseVersion = versionOf(HOUSE_DIR)
+log(`talisman_locator ${VERSION}: beacon=${beacon}, house ${HOUSE_DIR}, ${config.scanners.length} scanners, ${config.fingerprints.length} spots, window ${windowSeconds}s, supervisor token ${TOKEN ? 'present' : 'MISSING'}`)
 
 const prefix = `sensor.${beacon}_distance_to_`
-const match = matchFingerprint(config.fingerprints, config.scanners.map(s => keyOfEntity(s.entity)))
+const matcherOf = c => matchFingerprint(c.fingerprints, c.scanners.map(s => keyOfEntity(s.entity)))
+let match = matcherOf(config)
+
+// Reload the house files when one changes. A file that does not parse
+// keeps the last good configuration, so a typo never stops the add-on.
+const reloadIfChanged = () => {
+  const v = versionOf(HOUSE_DIR)
+  if (v === houseVersion) return
+  houseVersion = v
+  try {
+    config = loadConfig()
+    match = matcherOf(config)
+    lastMap = null
+    log(`reloaded ${HOUSE_DIR}: ${config.scanners.length} scanners, ${config.fingerprints.length} spots, `
+      + `calibration a=${config.calibration.a} b=${config.calibration.b}`)
+  } catch (e) {
+    log(`could not reload ${HOUSE_DIR}, keeping the last good files: ${e.message}`)
+  }
+}
 const choose = chooseRoom(options.fingerprint_threshold ?? 1.2)
 const blend = blendPosition(options.fingerprint_threshold ?? 1.2)
 const isOurs = id => id?.startsWith(prefix)
@@ -162,6 +171,7 @@ setInterval(() => {
 // --- tick ---
 setInterval(() => {
   const now = Date.now()
+  reloadIfChanged()
   window = prune(now, windowSeconds)(window)
   const meds = withHeld(latest, now, windowSeconds * 10)(medians(window))
   const solved = estimate(config)(meds)

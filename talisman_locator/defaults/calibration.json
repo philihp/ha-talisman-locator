@@ -1,5 +1,5 @@
 {
- "_note": "Fitted by tools/fit.js from 9 labelled spots. true = a * reported^b * exp(offset[scanner]).",
+ "_note": "Fitted by tools/fit.js from calibration/spots.json. true = a * reported^b * exp(offset[scanner]).",
  "a": 1.022,
  "b": 0.6062,
  "offsets": {

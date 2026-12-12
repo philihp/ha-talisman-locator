@@ -16,5 +16,5 @@ sensors. See [talisman_locator/DOCS.md](talisman_locator/DOCS.md).
 cd talisman_locator
 npm install
 npm test        # unit tests and an end-to-end test with a fake Supervisor
-npm run fit     # refit calibration.json and fingerprints.json
+npm run fit     # leave-one-out test of the shipped seed (add -- <folder> for your own house files)
 ```
