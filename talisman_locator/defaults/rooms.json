@@ -150,7 +150,10 @@
      6.0
     ]
    ],
-   "_note": "family room, rear addition"
+   "_note": "family room, rear addition. claim: a point in the Basement up to 0.6 m from the Den counts as the Den (the solver often stops short of this wall)",
+   "claim": {
+    "Basement": 0.6
+   }
   },
   {
    "name": "Patio",

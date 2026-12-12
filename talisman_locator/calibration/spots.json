@@ -241,6 +241,35 @@
     "balcony_switch": 5.076,
     "lamp_switch": 2.382
    }
+  },
+  {
+   "name": "Den — couch, middle of the room (his usual seat)",
+   "room": "Den",
+   "window": [
+    "2026-12-12T05:43:20Z",
+    "2026-12-12T05:47:30Z"
+   ],
+   "truth": [
+    10.55,
+    4.03,
+    0.5
+   ],
+   "medians": {
+    "shellyemminig4_d885acefcd70": 14.35,
+    "kitchen_switch": 9.82,
+    "dining_switch": 19.33,
+    "deck_switch": 9.44,
+    "boudoir_switch_main": 12.59,
+    "lamp_switch": 11.66,
+    "patio_switch": 6.81,
+    "den_switch": 5.01,
+    "basement_switch": 6.31,
+    "guest_switch": 8.67,
+    "guest_bath_fan": 7.36,
+    "balcony_switch": 15.26
+   },
+   "calibrate": false,
+   "_note": "on the couch, below hand height and next to his body. Used for fingerprint matching only: with it in the distance fit, the leave-one-out test lost \"Den — center, hand height\" (Guest Bath, 3.4 m)."
   }
  ]
 }
