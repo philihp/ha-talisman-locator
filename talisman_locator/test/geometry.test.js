@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { inside, nearestOnSegment, snapToRoom } from '../src/geometry.js'
+import { claimedRoom, inside, nearestOnSegment, snapToRoom } from '../src/geometry.js'
 
 const square = [[0, 0], [2, 0], [2, 2], [0, 2]]
 const rooms = [
@@ -32,4 +32,12 @@ test('snapToRoom moves an outside point into the nearest room on its floor', () 
 
 test('snapToRoom only uses rooms on the same floor', () => {
   assert.equal(snapToRoom(rooms, '2F', [3, 1]).room, 'C')
+})
+
+test('claimedRoom gives a strip of the neighbour to the claiming room', () => {
+  const rs = [{ ...rooms[0] }, { ...rooms[1], claim: { A: 0.5 } }, rooms[2]]
+  assert.equal(claimedRoom(rs, '1F', [1.6, 1], 'A'), 'B')
+  assert.equal(claimedRoom(rs, '1F', [1.4, 1], 'A'), 'A')
+  assert.equal(claimedRoom(rs, '1F', [3, 1], 'B'), 'B')
+  assert.equal(claimedRoom(rs, '2F', [1.9, 1], 'C'), 'C')
 })

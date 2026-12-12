@@ -41,3 +41,13 @@ export const snapToRoom = (rooms, floor, p) => {
   const nudged = d === 0 ? q : [q[0] + ((cx - q[0]) * 0.05) / d, q[1] + ((cy - q[1]) * 0.05) / d]
   return { room: r.name, point: nudged, snapped: true }
 }
+
+// Room bias. A room may claim a strip of a neighbour: { claim: { Basement: 0.6 } }
+// on the Den means a point in the Basement that is at most 0.6 m from the Den
+// counts as the Den. Use it where the solver often stops just short of a
+// wall. Returns the claiming room's name, or `room` when nothing claims it.
+export const claimedRoom = (rooms, floor, p, room) => {
+  const claims = rooms.filter(r => r.floor === floor && r.name !== room && r.claim?.[room] != null)
+  const hit = find(r => dist(p, nearestOnPolygon(p, r.poly)) <= r.claim[room], claims)
+  return hit ? hit.name : room
+}

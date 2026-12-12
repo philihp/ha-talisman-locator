@@ -4,7 +4,7 @@
 import { find, head, isNil, map, minBy, pipe, reduce, reject, toPairs } from 'ramda'
 import { solve } from './solve.js'
 import { applyCalibration } from './calibration.js'
-import { snapToRoom } from './geometry.js'
+import { claimedRoom, snapToRoom } from './geometry.js'
 
 // Scanner entity ids end in _distance_to_<key>.
 export const keyOfEntity = entityId => entityId.replace(/^sensor\..*?_distance_to_/, '')
@@ -43,7 +43,9 @@ export const estimate = config => medians => {
     ? solve({ readings, bounds: bandOf(config.floors, floor, config.footprint) })
     : null
   const raw = solved ? solved.position : near.anchor
-  const { room, point, snapped } = snapToRoom(config.rooms, floor, [raw[0], raw[1]])
+  const snap = snapToRoom(config.rooms, floor, [raw[0], raw[1]])
+  const { point, snapped } = snap
+  const room = claimedRoom(config.rooms, floor, point, snap.room)
   return {
     floor,
     room,
