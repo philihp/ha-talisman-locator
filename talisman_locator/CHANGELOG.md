@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.2.4
+
+- Room bias: a room in `rooms.json` can claim a strip of a neighbour with
+  `claim: { <neighbour>: <metres> }`. The Den claims 0.6 m of the Basement,
+  because the solver often stops just short of that wall when the beacon
+  is in the Den.
+- New recorded spot: the middle of the Den couch. It is a fingerprint
+  only (`calibrate: false` in `calibration/spots.json`), so the distance
+  calibration does not change.
+- Shipped fingerprints that the config folder copy lacks are now added
+  to it at start, so new spots reach an existing install.
+
+## 0.2.3
+
+- The beacon marker lies flat on its own floor: it is an ellipse in the
+  floor plane at the solved x, y, drawn in that floor's layer, so the
+  floors above cover it like they cover the rooms.
+- The room that the published room sensor names (the room whose lights
+  the button toggles) has a thick outline and a bold label.
+
 ## 0.2.2
 
 - The map follows dark mode: every colour is a CSS class with a

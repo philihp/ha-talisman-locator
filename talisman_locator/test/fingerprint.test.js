@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { chooseRoom, matchFingerprint } from '../src/fingerprint.js'
+import { chooseRoom, matchFingerprint, mergeSpots } from '../src/fingerprint.js'
 
 const { spots } = JSON.parse(readFileSync(new URL('../defaults/fingerprints.json', import.meta.url), 'utf8'))
 
@@ -27,4 +27,9 @@ test('chooseRoom uses the fingerprint only for a close match', () => {
   assert.deepEqual(chooseRoom(1.2)(solved, { room: 'Foyer', floor: '2F', distance: 0.5 }), { room: 'Foyer', floor: '2F', source: 'fingerprint' })
   assert.deepEqual(chooseRoom(1.2)(solved, { room: 'Foyer', floor: '2F', distance: 2.5 }), { room: 'Study', floor: '2F', source: 'solver' })
   assert.deepEqual(chooseRoom(1.2)(solved, null), { room: 'Study', floor: '2F', source: 'solver' })
+})
+
+test('mergeSpots adds shipped spots the user file lacks, and keeps the user spot on a name clash', () => {
+  const m = mergeSpots([{ name: 'a', room: 'X' }, { name: 'b', room: 'Y' }], [{ name: 'a', room: 'Z' }])
+  assert.deepEqual(m, [{ name: 'a', room: 'Z' }, { name: 'b', room: 'Y' }])
 })

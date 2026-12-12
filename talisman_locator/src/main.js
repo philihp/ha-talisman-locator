@@ -7,6 +7,7 @@ import mqtt from 'mqtt'
 import { filter, forEach } from 'ramda'
 import { addSample, prune, medians, parseState, updateLatest, withHeld } from './window.js'
 import { estimate, keyOfEntity, mergeHouse } from './locate.js'
+import { mergeSpots } from './fingerprint.js'
 import { renderMap } from './render.js'
 import { discoveryMessages, stateMessage, topics, mapDiscovery, mapKey } from './discovery.js'
 import { identityCalibration } from './calibration.js'
@@ -46,7 +47,10 @@ const loadConfig = () => {
   const calFile = ensureFile('calibration.json')
   const calibration = existsSync(calFile) ? readJson(calFile) : identityCalibration
   const fpFile = ensureFile('fingerprints.json')
-  const fingerprints = existsSync(fpFile) ? readJson(fpFile).spots : []
+  const fingerprints = mergeSpots(
+    readJson(join(DEFAULTS_DIR, 'fingerprints.json')).spots,
+    existsSync(fpFile) ? readJson(fpFile).spots : [],
+  )
   return { house, floors, rooms, scanners, calibration, fingerprints, footprint: { min: [0, 0], max: [14, 7.2] } }
 }
 
