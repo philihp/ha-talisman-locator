@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.1
+
+- Fix: after a Home Assistant restart the add-on stopped reconnecting
+  (an error without a close event ended the retry loop) and kept
+  publishing its last position. It now retries after any error or close,
+  and a watchdog reconnects when HA is silent for 2 minutes.
+- While HA is not connected, the entities show as unavailable instead of
+  a stale room.
+- A held distance (repeated value with no new event) is used for at most
+  10 times the window. Readings from before a reconnect are dropped.
+
 ## 0.2.0
 
 - New `image.talisman_locator_map` entity: an isometric map of the house

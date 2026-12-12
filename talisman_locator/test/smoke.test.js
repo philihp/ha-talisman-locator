@@ -14,10 +14,10 @@ import { Aedes } from 'aedes'
 import mqtt from 'mqtt'
 
 const { spots } = JSON.parse(readFileSync(new URL('../calibration/spots.json', import.meta.url), 'utf8'))
-const den = spots.find(s => s.room === 'Den')
-const states = Object.entries(den.medians).map(([k, v]) => ({
+const statesOf = room => Object.entries(spots.find(s => s.room === room).medians).map(([k, v]) => ({
   entity_id: `sensor.talisman_distance_to_${k}`, state: String(v), last_updated: new Date().toISOString(),
 }))
+let states = statesOf('Den')
 
 const listen = async server => {
   server.listen(0, '127.0.0.1')
@@ -25,7 +25,7 @@ const listen = async server => {
   return server.address().port
 }
 
-test('main publishes discovery and a Den estimate, then goes offline on SIGTERM', { timeout: 20_000 }, async () => {
+test('main publishes discovery and a Den estimate, then goes offline on SIGTERM', { timeout: 40_000 }, async () => {
   const broker = await Aedes.createBroker()
   const mqttServer = createNet(broker.handle)
   const mqttPort = await listen(mqttServer)
@@ -34,7 +34,16 @@ test('main publishes discovery and a Den estimate, then goes offline on SIGTERM'
     res.setHeader('content-type', 'application/json')
     res.end(JSON.stringify({ result: 'ok', data: { host: '127.0.0.1', port: mqttPort, ssl: false, username: 'u', password: 'p' } }))
   })
-  const wss = new WebSocketServer({ server: http, path: '/core/websocket' })
+  const wss = new WebSocketServer({ noServer: true })
+  let refuse = 0
+  http.on('upgrade', (req, socket, head) => {
+    if (refuse > 0) {
+      refuse -= 1
+      socket.end('HTTP/1.1 502 Bad Gateway\r\n\r\n')
+      return
+    }
+    wss.handleUpgrade(req, socket, head, ws => wss.emit('connection', ws, req))
+  })
   wss.on('connection', ws => {
     ws.send(JSON.stringify({ type: 'auth_required' }))
     ws.on('message', raw => {
@@ -61,8 +70,8 @@ test('main publishes discovery and a Den estimate, then goes offline on SIGTERM'
     stdio: 'inherit',
   })
 
-  const waitFor = async pred => {
-    for (let i = 0; i < 80 && !pred(); i++) await new Promise(r => setTimeout(r, 100))
+  const waitFor = async (pred, tenths = 80) => {
+    for (let i = 0; i < tenths && !pred(); i++) await new Promise(r => setTimeout(r, 100))
     return pred()
   }
   assert.ok(await waitFor(() => seen['talisman_locator/talisman/state']), 'no state message')
@@ -74,6 +83,17 @@ test('main publishes discovery and a Den estimate, then goes offline on SIGTERM'
   assert.ok(seen['homeassistant/image/talisman_locator_talisman_map/config'])
   assert.ok(seen['talisman_locator/talisman/map']?.startsWith('<svg'))
   assert.ok(seen['talisman_locator/talisman/map'].includes('class="here"'))
+  // HA restarts: the connection drops and the first two reconnects are refused
+  // (as the Supervisor proxy does while Core starts). The add-on must keep
+  // trying and pick up the new readings.
+  states = statesOf('Primary')
+  refuse = 2
+  delete seen['talisman_locator/talisman/state']
+  for (const c of wss.clients) c.terminate()
+  assert.ok(await waitFor(() => seen['talisman_locator/talisman/availability'] === 'offline'), 'not offline while HA is down')
+  assert.ok(await waitFor(() => JSON.parse(seen['talisman_locator/talisman/state'] ?? '{}').room === 'Primary', 150), 'did not recover after HA restart')
+  assert.equal(seen['talisman_locator/talisman/availability'], 'online')
+
   // The default house files were copied for the user to edit.
   assert.ok(JSON.parse(readFileSync(join(dir, 'scanners.json'), 'utf8')).scanners.length > 0)
 
