@@ -1,0 +1,21 @@
+{
+ "_note": "Fitted by tools/fit.js from 9 labelled spots. true = a * reported^b * exp(offset[scanner]).",
+ "a": 1.022,
+ "b": 0.6062,
+ "offsets": {
+  "kitchen_switch": -0.0881,
+  "deck_switch": -0.0122,
+  "lamp_switch": 0.0724,
+  "boudoir_switch_main": 0.0328,
+  "dining_switch": -0.0717,
+  "den_switch": -0.0883,
+  "patio_switch": -0.0489,
+  "shellyemminig4_d885acefcd70": -0.2256,
+  "balcony_switch": 0.0879,
+  "basement_switch": 0.1485,
+  "boudoir_switch_ext2": 0.2314,
+  "guest_switch": -0.297,
+  "primary_bath_switch": 0.259,
+  "guest_bath_fan": 0.0988
+ }
+}

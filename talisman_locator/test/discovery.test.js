@@ -1,0 +1,26 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { map } from 'ramda'
+import { discoveryMessages, stateMessage, topics } from '../src/discovery.js'
+
+test('discovery gives one retained config per entity, all on one device', () => {
+  const msgs = discoveryMessages('talisman', '0.1.0')
+  assert.ok(msgs.length >= 5)
+  const payloads = map(m => JSON.parse(m.payload), msgs)
+  assert.ok(msgs.every(m => m.retain && m.topic.startsWith('homeassistant/sensor/talisman_locator_talisman_')))
+  assert.equal(new Set(map(p => p.unique_id, payloads)).size, msgs.length)
+  assert.ok(payloads.every(p => p.device.identifiers[0] === 'talisman_locator_talisman'))
+  assert.ok(payloads.every(p => p.state_topic === topics('talisman').state))
+})
+
+test('state message rounds the position', () => {
+  const m = stateMessage('talisman', {
+    room: 'Den', floor: '1F', position: [9.5234, 4.8411, 2.2], rms: 0.81234, scanners: 9, nearest: 'den_switch', snapped: false,
+  }, 0)
+  const p = JSON.parse(m.payload)
+  assert.deepEqual([p.room, p.floor, p.x, p.y, p.z, p.rms], ['Den', '1F', 9.52, 4.84, 2.2, 0.81])
+})
+
+test('no estimate publishes not_home', () => {
+  assert.equal(JSON.parse(stateMessage('talisman', null, 0).payload).room, 'not_home')
+})

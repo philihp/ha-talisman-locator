@@ -1,0 +1,174 @@
+{
+ "_note": "Recorded spots for fingerprint matching. Written by tools/fit.js from calibration/spots.json.",
+ "spots": [
+  {
+   "name": "Kitchen — center",
+   "room": "Kitchen",
+   "floor": "2F",
+   "medians": {
+    "kitchen_switch": 7.36,
+    "deck_switch": 5.53,
+    "lamp_switch": 12.59,
+    "boudoir_switch_main": 14.68,
+    "dining_switch": 14.29,
+    "den_switch": 15.88,
+    "patio_switch": 13.59,
+    "shellyemminig4_d885acefcd70": 11.66
+   }
+  },
+  {
+   "name": "Kitchen — at Dining door",
+   "room": "Kitchen",
+   "floor": "2F",
+   "medians": {
+    "kitchen_switch": 0.89,
+    "deck_switch": 4.81,
+    "dining_switch": 5.76,
+    "patio_switch": 7.91,
+    "shellyemminig4_d885acefcd70": 9.93,
+    "den_switch": 10.8,
+    "lamp_switch": 10.8,
+    "boudoir_switch_main": 13.59,
+    "balcony_switch": 7.94,
+    "basement_switch": 6.31,
+    "boudoir_switch_ext2": 10.8,
+    "guest_switch": 10.8
+   }
+  },
+  {
+   "name": "Dining — at Kitchen door (on table, 1 m in)",
+   "room": "Dining",
+   "floor": "2F",
+   "medians": {
+    "kitchen_switch": 4.3,
+    "deck_switch": 8.58,
+    "dining_switch": 7.39,
+    "den_switch": 15.85,
+    "lamp_switch": 7.36,
+    "patio_switch": 18.22,
+    "boudoir_switch_main": 13.59,
+    "shellyemminig4_d885acefcd70": 10.16,
+    "balcony_switch": 10.8,
+    "basement_switch": 10,
+    "boudoir_switch_ext2": 8.16,
+    "guest_switch": 8.07,
+    "primary_bath_switch": 5.84
+   }
+  },
+  {
+   "name": "Dining — center",
+   "room": "Dining",
+   "floor": "2F",
+   "medians": {
+    "kitchen_switch": 3.29,
+    "deck_switch": 8.86,
+    "dining_switch": 2.71,
+    "lamp_switch": 15.5,
+    "patio_switch": 20.59,
+    "boudoir_switch_main": 7.91,
+    "shellyemminig4_d885acefcd70": 6.31,
+    "balcony_switch": 7.94,
+    "basement_switch": 7.94,
+    "boudoir_switch_ext2": 4.73,
+    "guest_switch": 9.26,
+    "guest_bath_fan": 13.59,
+    "primary_bath_switch": 3.16
+   }
+  },
+  {
+   "name": "Study — center",
+   "room": "Study",
+   "floor": "2F",
+   "medians": {
+    "kitchen_switch": 8.58,
+    "deck_switch": 10,
+    "dining_switch": 6.92,
+    "den_switch": 6.08,
+    "lamp_switch": 10.26,
+    "patio_switch": 10.4,
+    "boudoir_switch_main": 8.58,
+    "boudoir_switch_ext2": 10.43,
+    "shellyemminig4_d885acefcd70": 4.21,
+    "balcony_switch": 9.93,
+    "basement_switch": 8.61,
+    "guest_switch": 16.48,
+    "guest_bath_fan": 6.78,
+    "primary_bath_switch": 7.72
+   }
+  },
+  {
+   "name": "Den — center, hand height",
+   "room": "Den",
+   "floor": "1F",
+   "medians": {
+    "basement_switch": 6.712,
+    "guest_switch": 12.196,
+    "guest_bath_fan": 6.555,
+    "den_switch": 5.843,
+    "patio_switch": 5.843,
+    "kitchen_switch": 14.971,
+    "deck_switch": 8.938,
+    "shellyemminig4_d885acefcd70": 10,
+    "boudoir_switch_main": 11.444,
+    "balcony_switch": 16.481,
+    "lamp_switch": 12.589
+   }
+  },
+  {
+   "name": "Foyer — assumed center (exact spot not given), hand height",
+   "room": "Foyer",
+   "floor": "2F",
+   "medians": {
+    "basement_switch": 18.478,
+    "guest_bath_fan": 13.594,
+    "dining_switch": 6.676,
+    "kitchen_switch": 12.589,
+    "deck_switch": 15.849,
+    "shellyemminig4_d885acefcd70": 18.478,
+    "primary_bath_switch": 10.345,
+    "boudoir_switch_main": 11.659,
+    "boudoir_switch_ext2": 9.261,
+    "balcony_switch": 10,
+    "lamp_switch": 13.594
+   }
+  },
+  {
+   "name": "Kitchen — counter by Deck Switch, 0.5 m from wall",
+   "room": "Kitchen",
+   "floor": "2F",
+   "medians": {
+    "basement_switch": 13.178,
+    "guest_switch": 15.264,
+    "guest_bath_fan": 13.594,
+    "den_switch": 8.987,
+    "patio_switch": 13.594,
+    "dining_switch": 14.678,
+    "kitchen_switch": 3.162,
+    "deck_switch": 2.012,
+    "shellyemminig4_d885acefcd70": 6.963,
+    "boudoir_switch_main": 10,
+    "boudoir_switch_ext2": 12.89,
+    "balcony_switch": 8.782,
+    "lamp_switch": 8.389
+   }
+  },
+  {
+   "name": "Primary — center, hand height",
+   "room": "Primary",
+   "floor": "3F",
+   "medians": {
+    "den_switch": 18.478,
+    "patio_switch": 20.011,
+    "dining_switch": 15.472,
+    "kitchen_switch": 5.843,
+    "deck_switch": 6.31,
+    "shellyemminig4_d885acefcd70": 11.659,
+    "primary_bath_switch": 6.729,
+    "boudoir_switch_main": 4.55,
+    "boudoir_switch_ext2": 6.565,
+    "balcony_switch": 5.076,
+    "lamp_switch": 2.382
+   }
+  }
+ ]
+}

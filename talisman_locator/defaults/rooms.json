@@ -1,0 +1,521 @@
+{
+ "_note": "Room footprints in metres, traced from the 546 Utah St listing plan and scaled to the measured 7.2 m width and 8.9 m original length. x = from the front (east) wall toward the rear (west). y = from the south wall toward the north. Each room is a polygon [[x, y], ...]. floorZ = floor height above 1F floor (assumed 3 m per storey).",
+ "floors": {
+  "1F": {
+   "floorZ": 0
+  },
+  "2F": {
+   "floorZ": 3
+  },
+  "3F": {
+   "floorZ": 6
+  }
+ },
+ "rooms": [
+  {
+   "name": "Garage",
+   "floor": "1F",
+   "poly": [
+    [
+     0,
+     0
+    ],
+    [
+     6.45,
+     0
+    ],
+    [
+     6.45,
+     3.6
+    ],
+    [
+     0,
+     3.6
+    ]
+   ]
+  },
+  {
+   "name": "Entrance",
+   "floor": "1F",
+   "poly": [
+    [
+     0,
+     5.9
+    ],
+    [
+     4.35,
+     5.9
+    ],
+    [
+     4.35,
+     7.2
+    ],
+    [
+     0,
+     7.2
+    ]
+   ],
+   "_note": "north-front (north-east) corner: tiled porch, then inside along the north wall over the stairs up to the closet line"
+  },
+  {
+   "name": "Guest",
+   "floor": "1F",
+   "poly": [
+    [
+     6.45,
+     0
+    ],
+    [
+     8.9,
+     0
+    ],
+    [
+     8.9,
+     3.6
+    ],
+    [
+     6.45,
+     3.6
+    ]
+   ]
+  },
+  {
+   "name": "Basement",
+   "floor": "1F",
+   "poly": [
+    [
+     0,
+     3.6
+    ],
+    [
+     8.9,
+     3.6
+    ],
+    [
+     8.9,
+     5.9
+    ],
+    [
+     0,
+     5.9
+    ]
+   ],
+   "_note": "one rectangle: the 7 x 26 ft office/hallway strip, from the front (east) wall to the rear of the original house"
+  },
+  {
+   "name": "Guest Bath",
+   "floor": "1F",
+   "poly": [
+    [
+     4.35,
+     5.9
+    ],
+    [
+     8.9,
+     5.9
+    ],
+    [
+     8.9,
+     7.2
+    ],
+    [
+     4.35,
+     7.2
+    ]
+   ],
+   "_note": "includes the former north-wall closet (merged)"
+  },
+  {
+   "name": "Den",
+   "floor": "1F",
+   "poly": [
+    [
+     8.9,
+     2.05
+    ],
+    [
+     12.2,
+     2.05
+    ],
+    [
+     12.2,
+     6.0
+    ],
+    [
+     8.9,
+     6.0
+    ]
+   ],
+   "_note": "family room, rear addition"
+  },
+  {
+   "name": "Patio",
+   "floor": "1F",
+   "poly": [
+    [
+     12.2,
+     2.05
+    ],
+    [
+     14.0,
+     2.05
+    ],
+    [
+     14.0,
+     6.0
+    ],
+    [
+     12.2,
+     6.0
+    ]
+   ],
+   "kind": "outside",
+   "_note": "outside, behind the rear addition and as wide as it"
+  },
+  {
+   "name": "Parlor",
+   "floor": "2F",
+   "poly": [
+    [
+     0,
+     0
+    ],
+    [
+     4.35,
+     0
+    ],
+    [
+     4.35,
+     4.05
+    ],
+    [
+     0,
+     4.05
+    ]
+   ],
+   "_note": "living room"
+  },
+  {
+   "name": "Foyer",
+   "floor": "2F",
+   "poly": [
+    [
+     0,
+     4.05
+    ],
+    [
+     4.35,
+     4.05
+    ],
+    [
+     4.35,
+     3.75
+    ],
+    [
+     5.55,
+     3.75
+    ],
+    [
+     5.55,
+     7.2
+    ],
+    [
+     0,
+     7.2
+    ]
+   ],
+   "_note": "includes its former closet (merged); no stairs patch"
+  },
+  {
+   "name": "Dining",
+   "floor": "2F",
+   "poly": [
+    [
+     4.35,
+     0
+    ],
+    [
+     8.9,
+     0
+    ],
+    [
+     8.9,
+     3.75
+    ],
+    [
+     4.35,
+     3.75
+    ]
+   ]
+  },
+  {
+   "name": "Powder",
+   "floor": "2F",
+   "poly": [
+    [
+     5.55,
+     3.75
+    ],
+    [
+     6.65,
+     3.75
+    ],
+    [
+     6.65,
+     5.3
+    ],
+    [
+     5.55,
+     5.3
+    ]
+   ]
+  },
+  {
+   "name": "Study",
+   "floor": "2F",
+   "poly": [
+    [
+     6.65,
+     3.75
+    ],
+    [
+     8.9,
+     3.75
+    ],
+    [
+     8.9,
+     7.2
+    ],
+    [
+     5.55,
+     7.2
+    ],
+    [
+     5.55,
+     5.3
+    ],
+    [
+     6.65,
+     5.3
+    ]
+   ],
+   "_note": "bedroom 3; includes the former pantry (merged); L shape around the Powder room"
+  },
+  {
+   "name": "Kitchen",
+   "floor": "2F",
+   "poly": [
+    [
+     8.9,
+     2.05
+    ],
+    [
+     12.2,
+     2.05
+    ],
+    [
+     12.2,
+     6.0
+    ],
+    [
+     8.9,
+     6.0
+    ]
+   ]
+  },
+  {
+   "name": "Deck",
+   "floor": "2F",
+   "poly": [
+    [
+     12.2,
+     2.05
+    ],
+    [
+     14.0,
+     2.05
+    ],
+    [
+     14.0,
+     6.0
+    ],
+    [
+     12.2,
+     6.0
+    ]
+   ],
+   "kind": "outside",
+   "_note": "outside, behind the rear addition and as wide as it"
+  },
+  {
+   "name": "Secondary",
+   "floor": "3F",
+   "poly": [
+    [
+     0,
+     0
+    ],
+    [
+     3.35,
+     0
+    ],
+    [
+     3.35,
+     7.2
+    ],
+    [
+     0,
+     7.2
+    ]
+   ],
+   "_note": "bedroom 2"
+  },
+  {
+   "name": "Bathroom",
+   "floor": "3F",
+   "poly": [
+    [
+     3.35,
+     0
+    ],
+    [
+     5.4,
+     0
+    ],
+    [
+     5.4,
+     1.55
+    ],
+    [
+     3.35,
+     1.55
+    ]
+   ]
+  },
+  {
+   "name": "Landing",
+   "floor": "3F",
+   "poly": [
+    [
+     3.35,
+     1.55
+    ],
+    [
+     5.4,
+     1.55
+    ],
+    [
+     5.4,
+     7.2
+    ],
+    [
+     3.35,
+     7.2
+    ]
+   ]
+  },
+  {
+   "name": "Primary Bath",
+   "floor": "3F",
+   "poly": [
+    [
+     5.4,
+     0
+    ],
+    [
+     8.9,
+     0
+    ],
+    [
+     8.9,
+     1.75
+    ],
+    [
+     5.4,
+     1.75
+    ]
+   ]
+  },
+  {
+   "name": "Boudoir",
+   "floor": "3F",
+   "poly": [
+    [
+     5.4,
+     1.75
+    ],
+    [
+     8.9,
+     1.75
+    ],
+    [
+     8.9,
+     7.2
+    ],
+    [
+     5.4,
+     7.2
+    ]
+   ],
+   "_note": "dressing room and walk-in closet"
+  },
+  {
+   "name": "Primary",
+   "floor": "3F",
+   "poly": [
+    [
+     8.9,
+     2.05
+    ],
+    [
+     12.2,
+     2.05
+    ],
+    [
+     12.2,
+     6.0
+    ],
+    [
+     8.9,
+     6.0
+    ]
+   ],
+   "_note": "primary bedroom"
+  },
+  {
+   "name": "Balcony",
+   "floor": "3F",
+   "poly": [
+    [
+     12.2,
+     2.05
+    ],
+    [
+     14.0,
+     2.05
+    ],
+    [
+     14.0,
+     6.0
+    ],
+    [
+     12.2,
+     6.0
+    ]
+   ],
+   "kind": "outside",
+   "_note": "outside, behind the rear addition and as wide as it"
+  }
+ ],
+ "scannerRooms": [
+  "Dining",
+  "Kitchen",
+  "Primary Bath",
+  "Boudoir",
+  "Primary",
+  "Basement",
+  "Guest",
+  "Guest Bath",
+  "Den"
+ ]
+}

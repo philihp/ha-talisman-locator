@@ -1,0 +1,145 @@
+{
+ "_note": "Shelly BLE scanner positions in metres, same axes as rooms.json. z = height above that floor (switch height ~1.2 m unless told otherwise). status: pending | placed | confirmed",
+ "scanners": [
+  {
+   "name": "Basement Switch",
+   "entity": "sensor.talisman_distance_to_basement_switch",
+   "floor": "1F",
+   "status": "confirmed",
+   "x": 5.5,
+   "y": 5.9,
+   "z": 1.2,
+   "_where": "shared spot on the Basement/Guest Bath wall, across from the Garage (merged: 0.15 m apart)"
+  },
+  {
+   "name": "Guest Switch",
+   "entity": "sensor.talisman_distance_to_guest_switch",
+   "floor": "1F",
+   "status": "confirmed",
+   "x": 8.85,
+   "y": 3.24,
+   "z": 1.2,
+   "_where": "Guest rear (west) wall shared with the Den, ~10% along from the corner by the Basement"
+  },
+  {
+   "name": "Guest Bath Fan",
+   "entity": "sensor.talisman_distance_to_guest_bath_fan",
+   "floor": "1F",
+   "status": "confirmed",
+   "x": 5.5,
+   "y": 5.9,
+   "z": 1.2,
+   "_where": "shared spot on the Basement/Guest Bath wall, across from the Garage (merged: 0.15 m apart)"
+  },
+  {
+   "name": "Den Switch",
+   "entity": "sensor.talisman_distance_to_den_switch",
+   "floor": "1F",
+   "status": "confirmed",
+   "x": 9.1,
+   "y": 5.95,
+   "z": 1.2,
+   "_where": "Den north (exterior) wall, close to the corner with the Basement wall"
+  },
+  {
+   "name": "Patio Switch",
+   "entity": "sensor.talisman_distance_to_patio_switch",
+   "floor": "1F",
+   "status": "confirmed",
+   "x": 12.15,
+   "y": 5.6,
+   "z": 1.2,
+   "_where": "Den west wall (shared with the Patio), near the north side"
+  },
+  {
+   "name": "Dining Switch",
+   "entity": "sensor.talisman_distance_to_dining_switch",
+   "floor": "2F",
+   "status": "confirmed",
+   "x": 6.1,
+   "y": 3.7,
+   "z": 1.2,
+   "_where": "Dining north wall, the wall shared with the Powder room"
+  },
+  {
+   "name": "Kitchen Switch",
+   "entity": "sensor.talisman_distance_to_kitchen_switch",
+   "floor": "2F",
+   "status": "confirmed",
+   "x": 8.95,
+   "y": 2.5,
+   "z": 1.2,
+   "_where": "Kitchen east wall shared with the Dining room, toward the south but short of the corner"
+  },
+  {
+   "name": "Deck Switch",
+   "entity": "sensor.talisman_distance_to_deck_switch",
+   "floor": "2F",
+   "status": "confirmed",
+   "x": 12.15,
+   "y": 4.03,
+   "z": 1.2,
+   "_where": "Kitchen west wall shared with the Deck, in the middle"
+  },
+  {
+   "name": "Fridge EM Mini",
+   "entity": "sensor.talisman_distance_to_shellyemminig4_d885acefcd70",
+   "floor": "2F",
+   "status": "confirmed",
+   "x": 8.95,
+   "y": 5.4,
+   "z": 1.2,
+   "_where": "Kitchen east wall shared with the Study, ~2 ft (0.6 m) from the north wall, behind the fridge"
+  },
+  {
+   "name": "Primary Bath Switch",
+   "entity": "sensor.talisman_distance_to_primary_bath_switch",
+   "floor": "3F",
+   "status": "confirmed",
+   "x": 7.15,
+   "y": 1.7,
+   "z": 1.2,
+   "_where": "Primary Bath north wall shared with the Boudoir, halfway along"
+  },
+  {
+   "name": "Boudoir Switch Main",
+   "entity": "sensor.talisman_distance_to_boudoir_switch_main",
+   "floor": "3F",
+   "status": "confirmed",
+   "x": 8.85,
+   "y": 2.3,
+   "z": 1.2,
+   "_where": "Boudoir west wall shared with the Primary, near the south end"
+  },
+  {
+   "name": "Boudoir Switch Ext2",
+   "entity": "sensor.talisman_distance_to_boudoir_switch_ext2",
+   "floor": "3F",
+   "status": "confirmed",
+   "x": 5.7,
+   "y": 1.8,
+   "z": 1.2,
+   "_where": "Boudoir south wall shared with the Primary Bath, 1 ft (0.3 m) from the Landing wall"
+  },
+  {
+   "name": "Balcony Switch",
+   "entity": "sensor.talisman_distance_to_balcony_switch",
+   "floor": "3F",
+   "status": "confirmed",
+   "x": 8.85,
+   "y": 2.3,
+   "_where": "same gang box as Boudoir Switch Main, Boudoir side of the Primary wall, near south end",
+   "z": 1.2
+  },
+  {
+   "name": "Lamp Switch",
+   "entity": "sensor.talisman_distance_to_lamp_switch",
+   "floor": "3F",
+   "status": "confirmed",
+   "x": 8.85,
+   "y": 2.3,
+   "_where": "same gang box as Boudoir Switch Main and Balcony Switch",
+   "z": 1.2
+  }
+ ]
+}
