@@ -1,6 +1,6 @@
 {
   "name": "talisman-locator",
-  "version": "0.2.5",
+  "version": "0.3.0",
   "description": "Locate a BLE beacon in the house from Bermuda distance sensors and publish room and position over MQTT.",
   "type": "module",
   "main": "src/main.js",
@@ -16,7 +16,8 @@
   },
   "dependencies": {
     "mqtt": "^5.17.0",
-    "ramda": "^0.32.0"
+    "ramda": "^0.32.0",
+    "yaml": "^2.9.1"
   },
   "devDependencies": {
     "aedes": "^2.1.0",
