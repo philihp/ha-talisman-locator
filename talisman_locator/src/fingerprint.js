@@ -26,3 +26,11 @@ export const chooseRoom = (threshold = 1.2) => (solved, match) =>
   match && match.distance < threshold
     ? { room: match.room, floor: match.floor ?? solved?.floor, source: 'fingerprint' }
     : { room: solved?.room ?? null, floor: solved?.floor ?? null, source: 'solver' }
+
+// The user's spots plus the shipped spots that the user's file lacks (by
+// name), so new recorded spots reach an older copy in the config folder.
+// The user's own spot wins when both have the same name.
+export const mergeSpots = (defaults, user) => [
+  ...user,
+  ...defaults.filter(d => !user.some(u => u.name === d.name)),
+]
