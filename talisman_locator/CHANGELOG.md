@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.2.3
+
+- The beacon marker lies flat on its own floor: it is an ellipse in the
+  floor plane at the solved x, y, drawn in that floor's layer, so the
+  floors above cover it like they cover the rooms.
+- The room that the published room sensor names (the room whose lights
+  the button toggles) has a thick outline and a bold label.
+
 ## 0.2.2
 
 - The map follows dark mode: every colour is a CSS class with a

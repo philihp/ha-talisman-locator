@@ -14,7 +14,8 @@ test('renderMap draws every room, the scanners and the beacon', () => {
   assert.equal((svg.match(/<polygon class="(?:teal|gray|out|here)"/g) || []).length, house.rooms.length)
   assert.equal((svg.match(/class="here"/g) || []).length, 1)
   assert.ok(svg.includes('Den · 1F · 00:44'))
-  assert.ok(svg.includes('class="pin"'))
+  assert.ok(svg.includes('<ellipse class="pin"'))
+  assert.ok(svg.includes('class="ts on"'))
   assert.ok(svg.includes('prefers-color-scheme:dark'))
   // No hard-coded fills outside the style block, so dark mode reaches everything.
   assert.ok(!/<(?:polygon|circle|rect)[^>]*fill="#/.test(svg))
@@ -24,6 +25,7 @@ test('renderMap draws every room, the scanners and the beacon', () => {
 test('renderMap with no estimate has no marker and says so', () => {
   const svg = renderMap(house, scanners, null)
   assert.ok(!svg.includes('class="here"'))
+  assert.ok(!svg.includes('class="pin"'))
   assert.ok(svg.includes('Not heard by any scanner'))
 })
 
@@ -33,4 +35,11 @@ test('mergeHouse keeps user values and fills missing keys from defaults', () => 
   assert.deepEqual(m.footprint, house.footprint)
   assert.deepEqual(m.rooms[0].poly, [[0, 0], [1, 0], [1, 1]])
   assert.deepEqual(m.rooms[0].labelAt, [7.8, 5.4])
+})
+
+test('the marker is drawn inside the layer of its own floor', () => {
+  const svg = renderMap(house, scanners, { room: 'Den', floor: '1F', position: [10.86, 2.67, 2.2] })
+  const groups = svg.split('<g>').slice(1)
+  const withPin = groups.findIndex(g => g.includes('class="pin"'))
+  assert.ok(groups[withPin].includes('>1F</text>'))
 })
