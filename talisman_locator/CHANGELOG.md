@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.3.0
+
+- The house files move to `talisman_locator/` in the Home Assistant
+  configuration folder, as YAML: `rooms.yaml`, `scanners.yaml` and
+  `spots.yaml`. They are the only source for the house. A new release
+  never changes them, so a new spot or a room change needs no release.
+- The add-on fits the distance calibration and the fingerprints from
+  `spots.yaml` itself, at start and when the file changes.
+- The add-on reads the house files again when one changes, without a
+  restart. A file that does not parse keeps the last good version.
+- On the first start, the rooms, scanners and recorded spots from the old
+  configuration folder are carried over.
+- New option `house_dir`. The add-on now maps the Home Assistant
+  configuration folder (`homeassistant_config:rw`).
+
 ## 0.2.5
 
 - Recorded spots now keep their position (`at` in `fingerprints.json`).
