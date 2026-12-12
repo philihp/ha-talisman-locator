@@ -12,7 +12,9 @@ import { identityCalibration } from './calibration.js'
 import { matchFingerprint, chooseRoom } from './fingerprint.js'
 
 const VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url))).version
+const S6_ENV = '/run/s6/container_environment/SUPERVISOR_TOKEN'
 const TOKEN = process.env.SUPERVISOR_TOKEN
+  ?? (existsSync(S6_ENV) ? readFileSync(S6_ENV, 'utf8').trim() : undefined)
 const CONFIG_DIR = process.env.CONFIG_DIR ?? '/config'
 const SUPERVISOR = process.env.SUPERVISOR_HOST ?? 'supervisor'
 const OPTIONS_FILE = process.env.OPTIONS_FILE ?? '/data/options.json'
@@ -47,7 +49,7 @@ const loadConfig = () => {
 }
 
 const config = loadConfig()
-log(`talisman_locator ${VERSION}: beacon=${beacon}, ${config.scanners.length} scanners, window ${windowSeconds}s`)
+log(`talisman_locator ${VERSION}: beacon=${beacon}, ${config.scanners.length} scanners, window ${windowSeconds}s, supervisor token ${TOKEN ? 'present' : 'MISSING'}`)
 
 const prefix = `sensor.${beacon}_distance_to_`
 const match = matchFingerprint(config.fingerprints, config.scanners.map(s => keyOfEntity(s.entity)))
@@ -66,7 +68,7 @@ const push = (entityId, state, t) => {
 // --- MQTT ---
 const supervisorGet = async path => {
   const res = await fetch(`http://${SUPERVISOR}${path}`, { headers: { Authorization: `Bearer ${TOKEN}` } })
-  if (!res.ok) throw new Error(`supervisor ${path}: ${res.status}`)
+  if (!res.ok) throw new Error(`supervisor ${path}: ${res.status} ${await res.text()}`)
   return (await res.json()).data
 }
 
