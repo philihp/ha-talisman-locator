@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.1
+
+- Fix: the 0.3.0 image did not build. `.dockerignore` left out the
+  `calibration/` folder, which the Dockerfile now copies (it holds the
+  seed spots for the first start).
+
 ## 0.3.0
 
 - The house files move to `talisman_locator/` in the Home Assistant
