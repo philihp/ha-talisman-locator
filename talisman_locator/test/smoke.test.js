@@ -18,6 +18,12 @@ const statesOf = room => Object.entries(spots.find(s => s.room === room).medians
   entity_id: `sensor.talisman_distance_to_${k}`, state: String(v), last_updated: new Date().toISOString(),
 }))
 let states = statesOf('Den')
+// 10 minutes of the same readings, one every 10 s, as the history command returns them.
+const historyOf = sts => {
+  const now = Date.now() / 1000
+  return Object.fromEntries(sts.map(st => [st.entity_id, Array.from({ length: 60 }, (_, i) => ({ s: st.state, lu: now - 600 + 10 * i }))]))
+}
+let historyAsked = 0
 
 const listen = async server => {
   server.listen(0, '127.0.0.1')
@@ -50,7 +56,11 @@ test('main publishes discovery and a Den estimate, then goes offline on SIGTERM'
       const m = JSON.parse(raw)
       if (m.type === 'auth') ws.send(JSON.stringify({ type: 'auth_ok' }))
       else if (m.type === 'get_states') ws.send(JSON.stringify({ id: m.id, type: 'result', success: true, result: [...states, { entity_id: 'light.x', state: 'on' }] }))
-      else if (m.type === 'subscribe_events') ws.send(JSON.stringify({ id: m.id, type: 'result', success: true, result: null }))
+      else if (m.type === 'history/history_during_period') {
+        historyAsked += 1
+        assert.ok(m.entity_ids.includes('sensor.talisman_distance_to_den_switch'))
+        ws.send(JSON.stringify({ id: m.id, type: 'result', success: true, result: historyOf(states) }))
+      } else if (m.type === 'subscribe_events') ws.send(JSON.stringify({ id: m.id, type: 'result', success: true, result: null }))
     })
   })
   const httpPort = await listen(http)
@@ -78,11 +88,15 @@ test('main publishes discovery and a Den estimate, then goes offline on SIGTERM'
   const state = JSON.parse(seen['talisman_locator/talisman/state'])
   assert.equal(state.room, 'Den')
   assert.equal(state.floor, '1F')
+  assert.ok(historyAsked >= 1, 'no backfill request')
   assert.equal(seen['talisman_locator/talisman/availability'], 'online')
   assert.ok(seen['homeassistant/sensor/talisman_locator_talisman_room/config'])
   assert.ok(seen['homeassistant/image/talisman_locator_talisman_map/config'])
   assert.ok(seen['talisman_locator/talisman/map']?.startsWith('<svg'))
   assert.ok(seen['talisman_locator/talisman/map'].includes('class="here"'))
+  assert.ok(['particle', 'blend', 'fingerprint'].includes(state.position_source), state.position_source)
+  assert.ok(Number.isFinite(state.spread))
+  assert.ok(seen['talisman_locator/talisman/map'].includes('class="pt"'))
   // HA restarts: the connection drops and the first two reconnects are refused
   // (as the Supervisor proxy does while Core starts). The add-on must keep
   // trying and pick up the new readings.
