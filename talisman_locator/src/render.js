@@ -2,7 +2,7 @@
 // Floors are stacked bottom (first in rooms.json) to top. All colours are CSS
 // classes with a light palette and a prefers-color-scheme: dark palette, so
 // the picture follows the light or dark mode of the device that shows it.
-import { addIndex, filter, join, keys, map, max, min, reduce, sortBy } from 'ramda'
+import { addIndex, chain, filter, identity, join, keys, map, max, min, range, reduce, sortBy } from 'ramda'
 
 const mapIndexed = addIndex(map)
 const S = 28
@@ -10,8 +10,12 @@ const C = Math.cos(Math.PI / 6) * S
 const H = 0.5 * S
 const OX = 240
 const SLAB = 11
-const FLOOR_GAP = 185
-const WIDTH = 680
+// The frame is cut to the drawing, so that a narrow screen (a phone shows the
+// picture about 360 px wide) does not spend its width on empty margins.
+const PAD = 14
+const FLOOR_LABEL = 30
+const MIN_WIDTH = 360
+const LINE = 21
 
 const P = (u, v, oy) => [OX + (u - v) * C, oy + (u + v) * H]
 const pts = join(' ')
@@ -36,9 +40,9 @@ const STYLE = '<style>'
   + '.pt{fill:#993C1D;fill-opacity:.45}'
   + '.pin1{fill:#185FA5}.halo1{fill:#185FA5}.pt1{fill:#0C447C;fill-opacity:.45}.here1{fill:#B5D4F4;stroke:#0C447C}'
   + '.pin2{fill:#7F3FBF}.halo2{fill:#7F3FBF}.pt2{fill:#4B1F7A;fill-opacity:.45}.here2{fill:#D9C3F0;stroke:#4B1F7A}'
-  + '.k0{fill:#D85A30}.k1{fill:#185FA5}.k2{fill:#7F3FBF}.tk{font:12px sans-serif;fill:#444441}'
-  + '.ts{font:12px sans-serif;fill:#444441}.ts.on{font-weight:700;fill:#712B13}.th{font:600 14px sans-serif;fill:#2C2C2A}'
-  + '.tb{font:600 15px sans-serif;fill:#2C2C2A}'
+  + '.k0{fill:#D85A30}.k1{fill:#185FA5}.k2{fill:#7F3FBF}.tk{font:15px sans-serif;fill:#444441}'
+  + '.ts{font:15px sans-serif;fill:#444441}.ts.on{font-weight:700;fill:#712B13}.th{font:600 17px sans-serif;fill:#2C2C2A}'
+  + '.tb{font:600 17px sans-serif;fill:#2C2C2A}'
   + '@media (prefers-color-scheme:dark){'
   + '.bg{fill:#1F1F1E}.s1{fill:#2C2C2A}.s2{fill:#444441}'
   + '.teal{fill:#0F5444;stroke:#5DCAA5}.gray{fill:#3A3A38;stroke:#888780}'
@@ -85,13 +89,112 @@ const sfx = tone => (tone ? String(tone) : '')
 // 'pin' for tone 0, 'pin pin1' for tone 1: the base class plus the tone's colours.
 const toned = (base, tone) => (tone ? `${base} ${base}${tone}` : base)
 
+// Turn the house around before drawing, so the drawing shows it from
+// another corner. `map_rotation` in rooms.yaml: 0, 90, 180 or 270 degrees.
+// 180 puts the far corner (largest x and y) at the top. Every coordinate
+// turns: rooms, labels, scanners, pins and particles; the text does not.
+const extentOf = rooms => {
+  const pts = chain(r => r.poly, rooms)
+  return { w: reduce(max, 0, map(p => p[0], pts)), d: reduce(max, 0, map(p => p[1], pts)) }
+}
+
+export const turnPoint = (deg, { w, d }) => ([x, y, ...rest]) => {
+  if (deg === 90) return [d - y, x, ...rest]
+  if (deg === 180) return [w - x, d - y, ...rest]
+  if (deg === 270) return [y, w - x, ...rest]
+  return [x, y, ...rest]
+}
+
+const turnXY = t => o => {
+  const [x, y] = t([o.x, o.y])
+  return { ...o, x, y }
+}
+
+export const turnHouse = (house, scanners, marks) => {
+  const deg = ((Number(house.map_rotation) || 0) % 360 + 360) % 360
+  if (deg === 0) return { house, scanners, marks }
+  const t = turnPoint(deg, extentOf(house.rooms))
+  return {
+    house: {
+      ...house,
+      rooms: map(r => ({ ...r, poly: map(t, r.poly), ...(r.labelAt ? { labelAt: t(r.labelAt) } : {}) }), house.rooms),
+      ...(house.footprint ? { footprint: map(t, house.footprint) } : {}),
+    },
+    scanners: map(s => (s.x == null ? s : turnXY(t)(s)), scanners),
+    marks: map(m => ({
+      ...m,
+      ...(m.position ? { position: t(m.position) } : {}),
+      ...(m.cloud ? { cloud: map(turnXY(t), m.cloud) } : {}),
+    }), marks),
+  }
+}
+
+// --- floor stacking ---
+// Each floor is drawn as its room polygons plus the slab below them. The gap
+// between two floors is the smallest one at which the floor above does not
+// cover any part of the floor below: the shapes touch but do not overlap.
+// Screen edges of the isometric polygons are never vertical, so the top and
+// bottom of a floor at a screen x are piecewise linear, and the worst x is
+// always at a corner. All in screen units, with the floor at oy = 0.
+
+// [top, bottom] of a polygon at screen x, or null when x misses it.
+const spanAt = x => poly => {
+  const ys = chain(i => {
+    const [x1, y1] = poly[i]
+    const [x2, y2] = poly[(i + 1) % poly.length]
+    if (x1 === x2 || x < Math.min(x1, x2) || x > Math.max(x1, x2)) return []
+    return [y1 + ((x - x1) * (y2 - y1)) / (x2 - x1)]
+  }, [...poly.keys()])
+  return ys.length ? [reduce(min, Infinity, ys), reduce(max, -Infinity, ys)] : null
+}
+
+// Screen polygons of one floor's rooms.
+const screenPolys = rooms => map(r => map(([u, v]) => P(u, v, 0), r.poly), rooms)
+
+// [top, bottom] of a floor at screen x (bottom includes the slab), or null.
+const floorSpanAt = polys => x => {
+  const spans = filter(Boolean, map(spanAt(x), polys))
+  return spans.length
+    ? [reduce(min, Infinity, map(s => s[0], spans)), reduce(max, -Infinity, map(s => s[1], spans)) + SLAB]
+    : null
+}
+
+// The gap (screen y) between the floor below and the floor above.
+export const floorGap = (below, above) => {
+  const lower = screenPolys(below)
+  const upper = screenPolys(above)
+  const xs = map(p => p[0], chain(identity, [...lower, ...upper]))
+  const need = filter(Number.isFinite, map(x => {
+    const l = floorSpanAt(lower)(x)
+    const u = floorSpanAt(upper)(x)
+    return l && u ? u[1] - l[0] : NaN
+  }, xs))
+  return need.length ? reduce(max, 0, need) : 0
+}
+
 // marks: [{ floor, room, position, cloud?, tone?, name? }], caption: string,
 // key: [{ name, tone, text }] (a line per device under the caption, or empty).
-const draw = ({ floors, rooms, scannerRooms = [], footprint }, scanners, marks, caption, key = []) => {
+const draw = (house0, scanners0, marks0, caption, key = []) => {
+  const { house, scanners, marks } = turnHouse(house0, scanners0, marks0)
+  const { floors, rooms, scannerRooms = [], footprint } = house
+  const { w, d } = extentOf(rooms)
   const order = sortBy(f => floors[f].floorZ, keys(floors))
-  const top = 40 + 18 * key.length
-  const oyOf = f => top + FLOOR_GAP * (order.length - 1 - order.indexOf(f))
-  const height = oyOf(order[0]) + Math.round((14 + 7.2) * H) + SLAB + 64
+  const top = 44 + LINE * key.length
+  // The top floor sits at `top`; each floor below sits exactly one gap lower.
+  const roomsOf = f => filter(r => r.floor === f, rooms)
+  const oys = reduce(
+    (acc, i) => ({ ...acc, [order[i]]: acc[order[i + 1]] + floorGap(roomsOf(order[i]), roomsOf(order[i + 1])) }),
+    { [order[order.length - 1]]: top },
+    range(0, order.length - 1).reverse(),
+  )
+  const oyOf = f => oys[f]
+  // Frame of the drawing: all room corners, plus the floor names on the left.
+  const corners = map(([u, v]) => P(u, v, 0), chain(r => r.poly, rooms))
+  const [labelX] = P(0, d, 0)
+  const x0 = Math.floor(min(reduce(min, Infinity, map(c => c[0], corners)), labelX - 12) - FLOOR_LABEL - PAD)
+  const width = max(MIN_WIDTH, Math.ceil(reduce(max, -Infinity, map(c => c[0], corners)) + PAD - x0))
+  const right = x0 + width - PAD
+  const height = Math.ceil(oyOf(order[0]) + reduce(max, 0, map(c => c[1], corners)) + SLAB + PAD)
 
   const floorGroup = f => {
     const oy = oyOf(f)
@@ -110,7 +213,7 @@ const draw = ({ floors, rooms, scannerRooms = [], footprint }, scanners, marks, 
       const [x, y] = P(s.x, s.y, oy)
       return `<circle class="dot" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5" stroke-width="1.2"/>`
     }, filter(s => s.floor === f && s.x != null, scanners)).join('')
-    const [lx, ly] = P(0, 7.2, oy)
+    const [lx, ly] = P(0, d, oy)
     const name = `<text class="th" x="${(lx - 12).toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="end" dominant-baseline="central">${esc(f)}</text>`
     // The particle cloud (mark.cloud: [{ floor, x, y }]) as small dots.
     const clouds = map(m => map(p => {
@@ -127,14 +230,14 @@ const draw = ({ floors, rooms, scannerRooms = [], footprint }, scanners, marks, 
   }
 
   const keyLines = mapIndexed((k, i) => {
-    const y = 34 + 18 * (i + 1)
-    return `<circle class="k${k.tone}" cx="${WIDTH - 30}" cy="${y - 4}" r="5"/>`
-      + `<text class="tk" x="${WIDTH - 42}" y="${y}" text-anchor="end">${esc(k.name)}: ${esc(k.text)}</text>`
+    const y = 30 + LINE * (i + 1)
+    return `<circle class="k${k.tone}" cx="${right - 6}" cy="${y - 5}" r="6"/>`
+      + `<text class="tk" x="${right - 20}" y="${y}" text-anchor="end">${esc(k.name)}: ${esc(k.text)}</text>`
   }, key).join('')
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${height}" viewBox="0 0 ${WIDTH} ${height}">`
-    + `${STYLE}<rect class="bg" width="${WIDTH}" height="${height}" rx="16"/>`
-    + `<text class="tb" x="${WIDTH - 24}" y="34" text-anchor="end">${caption}</text>${keyLines}`
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${x0} 0 ${width} ${height}">`
+    + `${STYLE}<rect class="bg" x="${x0}" width="${width}" height="${height}" rx="16"/>`
+    + `<text class="tb" x="${right}" y="30" text-anchor="end">${caption}</text>${keyLines}`
     + `${map(floorGroup, order).join('')}</svg>`
 }
 

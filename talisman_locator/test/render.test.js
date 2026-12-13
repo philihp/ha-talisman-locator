@@ -60,3 +60,51 @@ test('renderMapAll draws a pin per device in its own colour, with a key line eac
   assert.ok(svg.includes('Phone: not heard'))
   assert.ok(svg.includes('class="here1"'))
 })
+
+test('map_rotation 180 turns the house around: the far corner comes to the top', async () => {
+  const { turnHouse, turnPoint } = await import('../src/render.js')
+  assert.deepEqual(turnPoint(180, { w: 14, d: 7.2 })([12, 5, 1]), [2, 7.2 - 5, 1])
+  assert.deepEqual(turnPoint(90, { w: 14, d: 7.2 })([12, 5]), [2.2, 12])
+  const marks = [{ floor: '1F', room: 'Den', position: [12, 5, 1], cloud: [{ floor: '1F', x: 12, y: 5 }] }]
+  const turned = turnHouse({ ...house, map_rotation: 180 }, scanners, marks)
+  assert.deepEqual(turned.marks[0].position.map(v => +v.toFixed(6)), [2, 2.2, 1])
+  assert.deepEqual([turned.marks[0].cloud[0].x, +turned.marks[0].cloud[0].y.toFixed(6)], [2, 2.2])
+  const den = turned.house.rooms.find(r => r.name === 'Den')
+  assert.ok(den.poly.every(([x, y]) => x <= 14 && y <= 7.2 && x >= 0 && y >= 0))
+  assert.equal(turnHouse({ ...house, map_rotation: 0 }, scanners, marks).marks, marks)
+  // The drawing changes, and still has every room.
+  const flat = renderMap({ ...house, map_rotation: 0 }, scanners, null)
+  const turnedSvg = renderMap({ ...house, map_rotation: 180 }, scanners, null)
+  assert.notEqual(flat, turnedSvg)
+  assert.equal((turnedSvg.match(/<polygon class="(teal|gray|out)"/g) ?? []).length, (flat.match(/<polygon class="(teal|gray|out)"/g) ?? []).length)
+})
+
+test('the frame is cut to the drawing: every room corner is inside the viewBox', () => {
+  for (const rot of [0, 180]) {
+    const svg = renderMap({ ...house, map_rotation: rot }, scanners, null)
+    const [x0, y0, w, h] = svg.match(/viewBox="([^"]+)"/)[1].split(' ').map(Number)
+    const xy = [...svg.matchAll(/<polygon class="(?:teal|gray|out)" points="([^"]+)"/g)]
+      .flatMap(m => m[1].split(' ').map(p => p.split(',').map(Number)))
+    assert.ok(xy.length > 0)
+    assert.ok(xy.every(([x, y]) => x >= x0 && x <= x0 + w && y >= y0 && y <= y0 + h), `rotation ${rot}`)
+    // No more than a small margin on the right: a phone needs the width for the rooms.
+    assert.ok(x0 + w - Math.max(...xy.map(p => p[0])) <= 20)
+    assert.ok(w < 600)
+  }
+})
+
+test('floorGap: the floor above just touches the floor below, with no overlap', async () => {
+  const { floorGap } = await import('../src/render.js')
+  const square = (x, y, s) => [{ poly: [[x, y], [x + s, y], [x + s, y + s], [x, y + s]] }]
+  // Same square: the gap is its whole screen height (2 * 14 px per metre on the
+  // diagonal) plus the 11 px slab.
+  assert.equal(floorGap(square(0, 0, 1), square(0, 0, 1)), 2 * 14 + 11)
+  // A small room above the far corner of a big floor needs less gap than the
+  // whole big floor: only the part right under it counts.
+  const big = square(0, 0, 4)
+  const small = square(0, 0, 1)
+  assert.ok(floorGap(big, small) < floorGap(big, big))
+  assert.ok(floorGap(big, small) > 0)
+  // Floors that do not share any screen x need no gap.
+  assert.equal(floorGap(square(0, 0, 1), square(10, 0, 1)), 0)
+})

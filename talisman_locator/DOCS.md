@@ -179,6 +179,18 @@ take the median of each `sensor.<beacon>_distance_to_*` over that time,
 and add a spot to `spots.yaml`. To see the leave-one-out test for your
 files, run `npm run fit -- <folder>` in the repository.
 
+### Map rotation
+
+`map_rotation` at the top of `rooms.yaml` turns the house around on the
+map: 0, 90, 180 or 270 degrees. The house turns, not the picture: the
+floors still stack from the bottom up and the text stays upright. With 180,
+the corner with the largest x and y (for this house, the Patio and Den)
+comes to the top left.
+
+```yaml
+map_rotation: 180
+```
+
 ## Limits
 
 - The particle filter knows the rooms but not the walls between rooms.

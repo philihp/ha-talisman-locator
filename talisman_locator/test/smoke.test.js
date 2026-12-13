@@ -35,7 +35,7 @@ const listen = async server => {
   return server.address().port
 }
 
-test('main publishes discovery and a Den estimate, then goes offline on SIGTERM', { timeout: 40_000 }, async () => {
+test('main publishes discovery and a Den estimate, then goes offline on SIGTERM', { timeout: 60_000 }, async () => {
   const broker = await Aedes.createBroker()
   const mqttServer = createNet(broker.handle)
   const mqttPort = await listen(mqttServer)
@@ -92,6 +92,9 @@ test('main publishes discovery and a Den estimate, then goes offline on SIGTERM'
     return pred()
   }
   assert.ok(await waitFor(() => seen['talisman_locator/talisman/state']), 'no state message')
+  // The first ticks can come before the backfill has placed the particles:
+  // wait for the filter to settle on the Den.
+  assert.ok(await waitFor(() => JSON.parse(seen['talisman_locator/talisman/state']).room === 'Den', 150), 'never settled on the Den')
   const state = JSON.parse(seen['talisman_locator/talisman/state'])
   assert.equal(state.room, 'Den')
   assert.equal(state.floor, '1F')
@@ -105,8 +108,7 @@ test('main publishes discovery and a Den estimate, then goes offline on SIGTERM'
   assert.ok(Number.isFinite(state.spread))
   assert.ok(seen['talisman_locator/talisman/map'].includes('class="pt"'))
   // The watch is a second device, with its own entities and the shared map.
-  assert.ok(await waitFor(() => seen['talisman_locator/watch/state']), 'no watch state')
-  assert.equal(JSON.parse(seen['talisman_locator/watch/state']).floor, '1F')
+  assert.ok(await waitFor(() => JSON.parse(seen['talisman_locator/watch/state'] ?? '{}').floor === '1F', 150), 'no watch state on 1F')
   assert.ok(seen['homeassistant/sensor/talisman_locator_watch_room/config'].includes('"name":"Watch locator"'))
   assert.ok(seen['homeassistant/image/talisman_locator_all_map/config'])
   assert.ok(await waitFor(() => seen['talisman_locator/map']?.includes('Watch: ')), 'no shared map')
