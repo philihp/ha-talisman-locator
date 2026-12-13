@@ -41,6 +41,7 @@ Home Assistant discovers the result as one device with these sensors:
 | `position_filter` | `particle` | `particle` uses the particle filter. `none` uses only the solver, as in 0.3. |
 | `particles` | `500` | Number of particles. More particles give a smoother estimate and use more CPU. |
 | `walk_speed` | `1.4` | Fast walking speed in m/s. It sets how far a particle can move between two ticks. |
+| `backfill_minutes` | `30` | At start and after a reconnect to Home Assistant, the particle filter runs over this many minutes of past distances first. `0` turns the backfill off. |
 | `house_dir` | `/homeassistant/talisman_locator` | Folder of the house files, inside the add-on. `/homeassistant` is the Home Assistant configuration folder. |
 
 ## Particle filter
@@ -73,6 +74,18 @@ the Spread sensor) is the root mean square distance of those particles
 from the mean: a small spread means the filter is sure. `floor_share` is
 the part of the particles on that floor. The map shows a sample of the
 particles as small dots.
+
+### Backfill
+
+When the add-on starts, and when it connects to Home Assistant again, it
+asks Home Assistant for the last `backfill_minutes` of distances from the
+scanners. It runs the filter over them, tick by tick, the same way as
+live. So the filter starts at your real position, and does not start
+with particles spread over the whole house. The median window starts
+full too. The log shows a line such as
+`backfill: 660 readings over 30 min, 181 ticks, now 1F (9.3, 4.5) spread 0.70 m`.
+If Home Assistant has no history (for example, the recorder is off), the
+filter starts cold.
 
 When no scanner hears the beacon, the filter only predicts, so the cloud
 spreads out. When the house files change, the filter starts again.

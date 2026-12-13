@@ -9,6 +9,7 @@ import { buildReadings, estimate, keyOfEntity } from './locate.js'
 import { init as initCloud, step as stepCloud, summary as cloudSummary, withParticles, sampleOf } from './particle.js'
 import { blendPosition, matchFingerprint, chooseRoom } from './fingerprint.js'
 import { renderMap } from './render.js'
+import { historySamples, joinLatest, joinWindows, replay } from './replay.js'
 import { discoveryMessages, stateMessage, topics, mapDiscovery, mapKey } from './discovery.js'
 import { boundsOf, fitHouse } from './fit.js'
 import { ensureHouseDir, readHouseDir, versionOf } from './house.js'
@@ -32,6 +33,7 @@ const useParticles = (options.position_filter ?? 'particle') === 'particle'
 // The medians come from a window that is longer than the interval, so the
 // same readings come back on many ticks. The evidence exponent counts each
 // reading about once over the window.
+const backfillMinutes = options.backfill_minutes ?? 30
 const particleOpts = {
   count: options.particles ?? 500,
   walkSpeed: options.walk_speed ?? 1.4,
@@ -146,7 +148,12 @@ const connectHa = (attempt = 0) => {
     log(`ha websocket ${why}, retry in ${wait}s`)
     setTimeout(() => connectHa(attempt + 1), wait * 1000)
   }
-  const send = msg => ws.send(JSON.stringify({ id: id++, ...msg }))
+  const send = msg => {
+    const n = id++
+    ws.send(JSON.stringify({ id: n, ...msg }))
+    return n
+  }
+  let historyId = null
   ws.addEventListener('message', ({ data }) => {
     lastHaMessageAt = Date.now()
     const msg = JSON.parse(data)
@@ -160,8 +167,39 @@ const connectHa = (attempt = 0) => {
       // from the states that get_states returns.
       window = []
       latest = {}
+      // Backfill: ask for the last backfill_minutes of distances and run
+      // the particle filter over them, so it starts warm.
+      historyId = useParticles && backfillMinutes > 0
+        ? send({
+          type: 'history/history_during_period',
+          start_time: new Date(Date.now() - backfillMinutes * 60_000).toISOString(),
+          entity_ids: config.scanners.map(s => s.entity),
+          minimal_response: true,
+          no_attributes: true,
+          include_start_time_state: true,
+          significant_changes_only: false,
+        })
+        : null
       send({ type: 'get_states' })
       send({ type: 'subscribe_events', event_type: 'state_changed' })
+    } else if (msg.type === 'result' && msg.id === historyId) {
+      historyId = null
+      if (!msg.success) {
+        log(`backfill failed: ${msg.error?.message ?? 'no history'}`)
+        return
+      }
+      const now = Date.now()
+      const samples = historySamples(msg.result)
+      const back = replay({ config, opts: particleOpts, windowSeconds, intervalSeconds })(
+        samples, now - backfillMinutes * 60_000, now, initCloud(config, particleOpts),
+      )
+      cloud = back.cloud
+      window = joinWindows(back.window, window)
+      latest = joinLatest(back.latest, latest)
+      lastTickAt = now
+      const last = back.path.at(-1)
+      log(`backfill: ${samples.length} readings over ${backfillMinutes} min, ${back.path.length} ticks`
+        + (last ? `, now ${last.floor} (${last.x.toFixed(1)}, ${last.y.toFixed(1)}) spread ${last.spread.toFixed(2)} m` : ''))
     } else if (msg.type === 'result' && Array.isArray(msg.result)) {
       const now = Date.now()
       forEach(s => push(s.entity_id, s.state, now), filter(s => isOurs(s.entity_id), msg.result))

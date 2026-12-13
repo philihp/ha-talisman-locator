@@ -7,6 +7,9 @@
   it recovers when it is lost. Option `position_filter: none` goes back to
   the solver only.
 - New options `particles` (500) and `walk_speed` (1.4 m/s).
+- Backfill: at start and after a reconnect, the filter runs over the last
+  `backfill_minutes` (30) of distances from the Home Assistant history,
+  so it starts warm at the real position.
 - New Spread sensor and `spread` and `floor_share` attributes: how sure
   the filter is.
 - The map shows a sample of the particles.
