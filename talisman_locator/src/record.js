@@ -10,7 +10,7 @@
 // Home Assistant recorder deletes old history after some days.
 // All functions are pure.
 import { assocPath, chain, filter, isNil, map, path, reject } from 'ramda'
-import { spotKey, spotMedians } from './fit.js'
+import { skips, spotKey, spotMedians } from './fit.js'
 import { medians } from './window.js'
 import { historySamples } from './replay.js'
 
@@ -23,14 +23,15 @@ const windowOf = spot => {
   return Number.isFinite(start) && Number.isFinite(end) && end > start ? { start, end } : null
 }
 
-// Each (spot, device) pair that has a window that is over, no readings, and
-// no earlier attempt. recorded[key][device] === null marks "asked, nothing".
+// Each (spot, device) pair that has a window that is over, no readings, no
+// earlier attempt, and is not in the spot's skip list. recorded[key][device] === null marks "asked, nothing".
 // -> [{ key, beacon, start, end }]
 export const missingRecordings = (spots, beacons, recorded, now) => chain(spot => {
   const w = windowOf(spot)
   if (!w || w.end > now) return []
   return map(beacon => ({ key: spotKey(spot), beacon, ...w }), reject(
-    beacon => spotMedians(recorded)(beacon)(spot) != null
+    beacon => skips(beacon)(spot)
+      || spotMedians(recorded)(beacon)(spot) != null
       || path([spotKey(spot), beacon], recorded) === null,
     beacons,
   ))

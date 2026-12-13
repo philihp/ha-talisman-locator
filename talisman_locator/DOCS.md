@@ -100,6 +100,10 @@ Then it fits the calibrations again. Readings in the spot itself
 (`devices: { <beacon>: { <scanner>: metres } }`) win over recorded ones.
 The older `medians` key holds the Talisman's readings.
 
+If a device was not with you, or its readings do not fit the others, add
+`skip: [<beacon>]` to the spot. The add-on then leaves that device out of
+the spot: it takes no readings for it and does not use any it took.
+
 ## Particle filter
 
 Each particle is one guess of where the beacon is: a floor and an x, y
