@@ -116,6 +116,10 @@ test('stackGap: the floor above covers a strip of the given depth, but no label'
   assert.equal(floorGap(plain(4), plain(4)), 8 * 14 + 11)
   assert.equal(stackGap(plain(4), plain(4), 0.9), 8 * 14 + 11 - 2 * 14 * 0.9)
   assert.equal(stackGap(plain(4), plain(4), 0), 8 * 14 + 11)
+  // A bad value: the default for a missing or non-number one, 0 for a negative one.
+  assert.equal(stackGap(plain(4), plain(4)), stackGap(plain(4), plain(4), 0.9))
+  assert.equal(stackGap(plain(4), plain(4), 'lots'), stackGap(plain(4), plain(4), 0.9))
+  assert.equal(stackGap(plain(4), plain(4), -2), 8 * 14 + 11)
   // A label in the middle of the floor below wins over a deep overlap.
   const named = [{ ...plain(4)[0], label: undefined }]
   const { labelGap } = await import('../src/render.js')

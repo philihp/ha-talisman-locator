@@ -187,8 +187,10 @@ export const DEFAULT_OVERLAP = 0.9
 // edges of the floor below. An edge of the plan runs at a slope of H / C on
 // screen, so a strip d metres deep across it is 2 * H * d px high. The room
 // names of the floor below always stay clear (labelGap).
-export const stackGap = (below, above, overlap = DEFAULT_OVERLAP) =>
-  max(floorGap(below, above) - 2 * H * overlap, labelGap(below, above))
+// A missing or bad overlap (not a number, or below 0) uses the default or 0.
+const overlapOf = v => (typeof v === 'number' && Number.isFinite(v) ? max(0, v) : DEFAULT_OVERLAP)
+export const stackGap = (below, above, overlap) =>
+  max(floorGap(below, above) - 2 * H * overlapOf(overlap), labelGap(below, above))
 
 
 // The room labels of a floor as screen boxes { x1, x2, top }, with the floor
