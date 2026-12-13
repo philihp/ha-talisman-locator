@@ -188,7 +188,8 @@ files, run `npm run fit -- <folder>` in the repository.
 `map_rotation` at the top of `rooms.yaml` turns the house around on the
 map: 0, 90, 180 or 270 degrees. The house turns, not the picture: the
 floors still stack from the bottom up and the text stays upright. With 180,
-the corner with the largest x and y comes to the top left.
+the corner with the largest x and y comes to the top left. Each step of 90 turns the map
+clockwise: to turn it 90 degrees to the left, subtract 90.
 
 ```yaml
 map_rotation: 180
