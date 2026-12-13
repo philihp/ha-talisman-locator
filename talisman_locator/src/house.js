@@ -22,7 +22,9 @@ const HEADERS = {
   'spots.yaml': '# Talisman Locator: labelled spots. The add-on fits the distance calibration\n'
     + '# and the fingerprints from this file when it starts and when the file changes.\n'
     + '# truth: [x, y, z] (z above the 1F floor). medians: Bermuda distance per scanner key.\n'
-    + '# calibrate: false keeps a spot out of the distance fit (fingerprint only).\n',
+    + '# calibrate: false keeps a spot out of the distance fit (fingerprint only).\n'
+    + '# A survey spot can give window: [start, end] instead of medians: the add-on\n'
+    + '# takes every device\'s readings in that window from the history.\n',
 }
 
 // The shipped seed: the defaults folder and calibration/spots.json.
