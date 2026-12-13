@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.1
+
+- New `map_rotation` in `rooms.yaml` (0, 90, 180, 270): turns the house
+  around on the map, so it shows the house from another corner. The
+  shipped seed uses 180 (Patio and Den at the top left).
+
 ## 0.5.0
 
 - Several devices: the new option `beacons` lists the devices to locate

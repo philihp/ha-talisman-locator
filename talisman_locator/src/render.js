@@ -2,7 +2,7 @@
 // Floors are stacked bottom (first in rooms.json) to top. All colours are CSS
 // classes with a light palette and a prefers-color-scheme: dark palette, so
 // the picture follows the light or dark mode of the device that shows it.
-import { addIndex, filter, join, keys, map, max, min, reduce, sortBy } from 'ramda'
+import { addIndex, chain, filter, join, keys, map, max, min, reduce, sortBy } from 'ramda'
 
 const mapIndexed = addIndex(map)
 const S = 28
@@ -85,13 +85,56 @@ const sfx = tone => (tone ? String(tone) : '')
 // 'pin' for tone 0, 'pin pin1' for tone 1: the base class plus the tone's colours.
 const toned = (base, tone) => (tone ? `${base} ${base}${tone}` : base)
 
+// Turn the house around before drawing, so the drawing shows it from
+// another corner. `map_rotation` in rooms.yaml: 0, 90, 180 or 270 degrees.
+// 180 puts the far corner (largest x and y) at the top. Every coordinate
+// turns: rooms, labels, scanners, pins and particles; the text does not.
+const extentOf = rooms => {
+  const pts = chain(r => r.poly, rooms)
+  return { w: reduce(max, 0, map(p => p[0], pts)), d: reduce(max, 0, map(p => p[1], pts)) }
+}
+
+export const turnPoint = (deg, { w, d }) => ([x, y, ...rest]) => {
+  if (deg === 90) return [d - y, x, ...rest]
+  if (deg === 180) return [w - x, d - y, ...rest]
+  if (deg === 270) return [y, w - x, ...rest]
+  return [x, y, ...rest]
+}
+
+const turnXY = t => o => {
+  const [x, y] = t([o.x, o.y])
+  return { ...o, x, y }
+}
+
+export const turnHouse = (house, scanners, marks) => {
+  const deg = ((Number(house.map_rotation) || 0) % 360 + 360) % 360
+  if (deg === 0) return { house, scanners, marks }
+  const t = turnPoint(deg, extentOf(house.rooms))
+  return {
+    house: {
+      ...house,
+      rooms: map(r => ({ ...r, poly: map(t, r.poly), ...(r.labelAt ? { labelAt: t(r.labelAt) } : {}) }), house.rooms),
+      ...(house.footprint ? { footprint: map(t, house.footprint) } : {}),
+    },
+    scanners: map(s => (s.x == null ? s : turnXY(t)(s)), scanners),
+    marks: map(m => ({
+      ...m,
+      ...(m.position ? { position: t(m.position) } : {}),
+      ...(m.cloud ? { cloud: map(turnXY(t), m.cloud) } : {}),
+    }), marks),
+  }
+}
+
 // marks: [{ floor, room, position, cloud?, tone?, name? }], caption: string,
 // key: [{ name, tone, text }] (a line per device under the caption, or empty).
-const draw = ({ floors, rooms, scannerRooms = [], footprint }, scanners, marks, caption, key = []) => {
+const draw = (house0, scanners0, marks0, caption, key = []) => {
+  const { house, scanners, marks } = turnHouse(house0, scanners0, marks0)
+  const { floors, rooms, scannerRooms = [], footprint } = house
+  const { w, d } = extentOf(rooms)
   const order = sortBy(f => floors[f].floorZ, keys(floors))
   const top = 40 + 18 * key.length
   const oyOf = f => top + FLOOR_GAP * (order.length - 1 - order.indexOf(f))
-  const height = oyOf(order[0]) + Math.round((14 + 7.2) * H) + SLAB + 64
+  const height = oyOf(order[0]) + Math.round((w + d) * H) + SLAB + 64
 
   const floorGroup = f => {
     const oy = oyOf(f)
@@ -110,7 +153,7 @@ const draw = ({ floors, rooms, scannerRooms = [], footprint }, scanners, marks, 
       const [x, y] = P(s.x, s.y, oy)
       return `<circle class="dot" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5" stroke-width="1.2"/>`
     }, filter(s => s.floor === f && s.x != null, scanners)).join('')
-    const [lx, ly] = P(0, 7.2, oy)
+    const [lx, ly] = P(0, d, oy)
     const name = `<text class="th" x="${(lx - 12).toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="end" dominant-baseline="central">${esc(f)}</text>`
     // The particle cloud (mark.cloud: [{ floor, x, y }]) as small dots.
     const clouds = map(m => map(p => {

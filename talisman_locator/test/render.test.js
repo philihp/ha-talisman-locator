@@ -60,3 +60,21 @@ test('renderMapAll draws a pin per device in its own colour, with a key line eac
   assert.ok(svg.includes('Phone: not heard'))
   assert.ok(svg.includes('class="here1"'))
 })
+
+test('map_rotation 180 turns the house around: the far corner comes to the top', async () => {
+  const { turnHouse, turnPoint } = await import('../src/render.js')
+  assert.deepEqual(turnPoint(180, { w: 14, d: 7.2 })([12, 5, 1]), [2, 7.2 - 5, 1])
+  assert.deepEqual(turnPoint(90, { w: 14, d: 7.2 })([12, 5]), [2.2, 12])
+  const marks = [{ floor: '1F', room: 'Den', position: [12, 5, 1], cloud: [{ floor: '1F', x: 12, y: 5 }] }]
+  const turned = turnHouse({ ...house, map_rotation: 180 }, scanners, marks)
+  assert.deepEqual(turned.marks[0].position.map(v => +v.toFixed(6)), [2, 2.2, 1])
+  assert.deepEqual([turned.marks[0].cloud[0].x, +turned.marks[0].cloud[0].y.toFixed(6)], [2, 2.2])
+  const den = turned.house.rooms.find(r => r.name === 'Den')
+  assert.ok(den.poly.every(([x, y]) => x <= 14 && y <= 7.2 && x >= 0 && y >= 0))
+  assert.equal(turnHouse({ ...house, map_rotation: 0 }, scanners, marks).marks, marks)
+  // The drawing changes, and still has every room.
+  const flat = renderMap({ ...house, map_rotation: 0 }, scanners, null)
+  const turnedSvg = renderMap({ ...house, map_rotation: 180 }, scanners, null)
+  assert.notEqual(flat, turnedSvg)
+  assert.equal((turnedSvg.match(/<polygon class="(teal|gray|out)"/g) ?? []).length, (flat.match(/<polygon class="(teal|gray|out)"/g) ?? []).length)
+})
