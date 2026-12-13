@@ -34,6 +34,9 @@ const STYLE = '<style>'
   + '.here{fill:#F5C4B3;stroke:#993C1D}'
   + '.dot{fill:#085041;stroke:#ffffff}.pin{fill:#D85A30;stroke:#ffffff}.halo{fill:#D85A30;fill-opacity:.25}'
   + '.pt{fill:#993C1D;fill-opacity:.45}'
+  + '.pin1{fill:#185FA5}.halo1{fill:#185FA5}.pt1{fill:#0C447C;fill-opacity:.45}.here1{fill:#B5D4F4;stroke:#0C447C}'
+  + '.pin2{fill:#7F3FBF}.halo2{fill:#7F3FBF}.pt2{fill:#4B1F7A;fill-opacity:.45}.here2{fill:#D9C3F0;stroke:#4B1F7A}'
+  + '.k0{fill:#D85A30}.k1{fill:#185FA5}.k2{fill:#7F3FBF}.tk{font:12px sans-serif;fill:#444441}'
   + '.ts{font:12px sans-serif;fill:#444441}.ts.on{font-weight:700;fill:#712B13}.th{font:600 14px sans-serif;fill:#2C2C2A}'
   + '.tb{font:600 15px sans-serif;fill:#2C2C2A}'
   + '@media (prefers-color-scheme:dark){'
@@ -42,6 +45,7 @@ const STYLE = '<style>'
   + '.out{fill:#2C2C2A;stroke:#888780}'
   + '.here{fill:#712B13;stroke:#F0997B}'
   + '.dot{fill:#9FE1CB;stroke:#1F1F1E}.pin{stroke:#1F1F1E}.pt{fill:#F0997B}'
+  + '.pt1{fill:#85B7EB}.here1{fill:#0C447C;stroke:#85B7EB}.pt2{fill:#C9A6EC}.here2{fill:#4B1F7A;stroke:#C9A6EC}.tk{fill:#D3D1C7}'
   + '.ts{fill:#D3D1C7}.ts.on{fill:#F5C4B3}.th,.tb{fill:#F1EFE8}}'
   + '</style>'
 
@@ -76,24 +80,31 @@ const slab = (footprint, oy) => {
   }, footprint).join('')
 }
 
-// house: { floors, rooms, scannerRooms, footprint }, scanners, est (or null)
-export const renderMap = ({ floors, rooms, scannerRooms = [], footprint }, scanners, est) => {
+// Suffix of the CSS classes for a device's tone: '' for 0, '1', '2'.
+const sfx = tone => (tone ? String(tone) : '')
+// 'pin' for tone 0, 'pin pin1' for tone 1: the base class plus the tone's colours.
+const toned = (base, tone) => (tone ? `${base} ${base}${tone}` : base)
+
+// marks: [{ floor, room, position, cloud?, tone?, name? }], caption: string,
+// key: [{ name, tone, text }] (a line per device under the caption, or empty).
+const draw = ({ floors, rooms, scannerRooms = [], footprint }, scanners, marks, caption, key = []) => {
   const order = sortBy(f => floors[f].floorZ, keys(floors))
-  const top = 40
+  const top = 40 + 18 * key.length
   const oyOf = f => top + FLOOR_GAP * (order.length - 1 - order.indexOf(f))
   const height = oyOf(order[0]) + Math.round((14 + 7.2) * H) + SLAB + 64
 
   const floorGroup = f => {
     const oy = oyOf(f)
-    const here = r => est && est.floor === f && est.room === r.name
+    const hereOf = r => marks.find(m => m.position && m.floor === f && m.room === r.name)
     const rs = filter(r => r.floor === f, rooms)
     const shapes = map(r => {
-      const cls = here(r) ? 'here' : r.kind === 'outside' ? 'out' : scannerRooms.includes(r.name) ? 'teal' : 'gray'
-      return `<polygon class="${cls}" points="${pointsOf(map(([u, v]) => P(u, v, oy), r.poly))}" stroke-width="${here(r) ? 2.5 : 0.5}"/>`
+      const m = hereOf(r)
+      const cls = m ? `here${sfx(m.tone)}` : r.kind === 'outside' ? 'out' : scannerRooms.includes(r.name) ? 'teal' : 'gray'
+      return `<polygon class="${cls}" points="${pointsOf(map(([u, v]) => P(u, v, oy), r.poly))}" stroke-width="${m ? 2.5 : 0.5}"/>`
     }, rs).join('')
     const labels = map(r => {
       const [x, y] = P(...labelPoint(r), oy)
-      return `<text class="${here(r) ? 'ts on' : 'ts'}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" dominant-baseline="central">${esc(SHORT[r.name] ?? r.name)}</text>`
+      return `<text class="${hereOf(r) ? 'ts on' : 'ts'}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" dominant-baseline="central">${esc(SHORT[r.name] ?? r.name)}</text>`
     }, filter(r => r.label !== false, rs)).join('')
     const dots = map(s => {
       const [x, y] = P(s.x, s.y, oy)
@@ -101,26 +112,46 @@ export const renderMap = ({ floors, rooms, scannerRooms = [], footprint }, scann
     }, filter(s => s.floor === f && s.x != null, scanners)).join('')
     const [lx, ly] = P(0, 7.2, oy)
     const name = `<text class="th" x="${(lx - 12).toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="end" dominant-baseline="central">${esc(f)}</text>`
+    // The particle cloud (mark.cloud: [{ floor, x, y }]) as small dots.
+    const clouds = map(m => map(p => {
+      const [x, y] = P(p.x, p.y, oy)
+      return `<circle class="${toned('pt', m.tone)}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.6"/>`
+    }, filter(p => p.floor === f, m.cloud ?? [])).join(''), marks).join('')
     // The beacon lies flat on its own floor, inside that floor's group, so
     // the floors above cover it the same way they cover the rooms.
-    const marker = est && est.position && est.floor === f
-      ? flatCircle('halo', est.position, 0.75, oy)
-        + flatCircle('pin', est.position, 0.28, oy, ' stroke-width="2"')
-      : ''
-    // The particle cloud (est.cloud: [{ floor, x, y }]) as small dots.
-    const cloud = map(p => {
-      const [x, y] = P(p.x, p.y, oy)
-      return `<circle class="pt" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.6"/>`
-    }, filter(p => p.floor === f, est?.cloud ?? [])).join('')
-    return `<g>${footprint ? slab(footprint, oy) : ''}${shapes}${labels}${dots}${cloud}${marker}${name}</g>`
+    const pins = map(m => (m.position && m.floor === f
+      ? flatCircle(toned('halo', m.tone), m.position, 0.75, oy)
+        + flatCircle(toned('pin', m.tone), m.position, 0.28, oy, ' stroke-width="2"')
+      : ''), marks).join('')
+    return `<g>${footprint ? slab(footprint, oy) : ''}${shapes}${labels}${dots}${clouds}${pins}${name}</g>`
   }
 
-  const caption = est
-    ? `${esc(est.room ?? 'unknown')} · ${esc(est.floor)}${est.updated ? ` · ${esc(est.updated)}` : ''}`
-    : 'Not heard by any scanner'
+  const keyLines = mapIndexed((k, i) => {
+    const y = 34 + 18 * (i + 1)
+    return `<circle class="k${k.tone}" cx="${WIDTH - 30}" cy="${y - 4}" r="5"/>`
+      + `<text class="tk" x="${WIDTH - 42}" y="${y}" text-anchor="end">${esc(k.name)}: ${esc(k.text)}</text>`
+  }, key).join('')
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${height}" viewBox="0 0 ${WIDTH} ${height}">`
     + `${STYLE}<rect class="bg" width="${WIDTH}" height="${height}" rx="16"/>`
-    + `<text class="tb" x="${WIDTH - 24}" y="34" text-anchor="end">${caption}</text>`
+    + `<text class="tb" x="${WIDTH - 24}" y="34" text-anchor="end">${caption}</text>${keyLines}`
     + `${map(floorGroup, order).join('')}</svg>`
 }
+
+// house: { floors, rooms, scannerRooms, footprint }, scanners, est (or null)
+export const renderMap = (house, scanners, est) => draw(
+  house, scanners, est ? [{ ...est, tone: 0 }] : [],
+  est
+    ? `${esc(est.room ?? 'unknown')} · ${esc(est.floor)}${est.updated ? ` · ${esc(est.updated)}` : ''}`
+    : 'Not heard by any scanner',
+)
+
+// All devices on one map. ests: [{ name, tone, est (or null) }], updated: string.
+export const renderMapAll = (house, scanners, ests, updated) => draw(
+  house, scanners,
+  map(e => ({ ...e.est, tone: e.tone }), filter(e => e.est, ests)),
+  esc(updated ? `All devices · ${updated}` : 'All devices'),
+  map(e => ({
+    name: e.name, tone: e.tone, text: e.est ? `${e.est.room ?? 'unknown'} · ${e.est.floor}` : 'not heard',
+  }), ests),
+)

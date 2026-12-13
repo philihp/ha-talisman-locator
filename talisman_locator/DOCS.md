@@ -34,7 +34,8 @@ Home Assistant discovers the result as one device with these sensors:
 
 | Option | Default | Description |
 |---|---|---|
-| `beacon` | `talisman` | Beacon name in the Bermuda entity IDs. |
+| `beacons` | `talisman` | The devices to locate. Each entry has `beacon` (the device's name in its Bermuda entity IDs: `sensor.<beacon>_distance_to_<scanner>`) and an optional `name` for Home Assistant. See "Several devices". |
+| `beacon` | (none) | Older single-device option. If set, this device comes first. |
 | `window_seconds` | `60` | Length of the median window. |
 | `interval_seconds` | `10` | Time between two published estimates. |
 | `fingerprint_threshold` | `1.2` | Maximum fingerprint distance that replaces the solver room. Two different recorded spots are always more than 2.0 apart. |
@@ -43,6 +44,61 @@ Home Assistant discovers the result as one device with these sensors:
 | `walk_speed` | `1.4` | Fast walking speed in m/s. It sets how far a particle can move between two ticks. |
 | `backfill_minutes` | `30` | At start and after a reconnect to Home Assistant, the particle filter runs over this many minutes of past distances first. `0` turns the backfill off. |
 | `house_dir` | `/homeassistant/talisman_locator` | Folder of the house files, inside the add-on. `/homeassistant` is the Home Assistant configuration folder. |
+
+## Several devices
+
+The add-on can locate a beacon, a phone and a watch at the same time.
+Each device needs per-scanner distance sensors in Bermuda (for a phone or
+a watch, through the Private BLE Device integration). Bermuda creates the
+"Distance to …" sensors disabled: enable them. Example:
+
+```yaml
+beacons:
+  - beacon: talisman
+    name: Talisman
+  - beacon: my_apple_watch
+    name: Watch
+  - beacon: deuterium_ble
+    name: Phone
+```
+
+Each device gets its own sensors, its own map and its own particle filter.
+With more than one device, the add-on also publishes "Map of all
+devices", with one colour for each device.
+
+### Calibration for each device
+
+Each device sends at its own power and is carried in its own way, so its
+distances are off by its own factor. The add-on fits the calibration of
+the device with the most labelled readings (the reference, at first the
+Talisman). Every other device gets the reference calibration, plus:
+
+- one level offset for the device, and
+- a small offset for each scanner.
+
+Both offsets shrink toward 0 when there are few readings. A device with no
+recorded spots uses the reference calibration. Each recorded spot moves
+it toward its own calibration. The fingerprints are also per device: a
+device matches only its own recorded spots.
+
+### Survey spots
+
+A spot in `spots.yaml` can give a time window instead of readings:
+
+```yaml
+  - name: Den — couch
+    room: Den
+    truth: [10.6, 4.9, 0.6]
+    window: ['2026-12-14T10:00:00Z', '2026-12-14T10:01:00Z']
+```
+
+Stand at `truth` with all the devices for the whole window. When the
+window is over, the add-on takes each device's readings in that window
+from the Home Assistant history. It keeps them in `recorded.json` next to
+`spots.yaml`, because the recorder deletes old history after some days.
+Then it fits the calibrations again. Readings in the spot itself
+(`devices: { <beacon>: { <scanner>: metres } }`) win over recorded ones.
+The older `medians` key holds the Talisman's readings.
 
 ## Particle filter
 

@@ -56,3 +56,21 @@ test('fitHouse matches the shipped calibration and gives every spot a floor', ()
   assert.equal(floorOfZ(house.floors)(4), '2F')
   assert.deepEqual(boundsOf(house.rooms), { min: [0, 0], max: [14, 7.2] })
 })
+
+test('fitDevices: the Talisman stays the reference, other devices start from it', async () => {
+  const { fitDevices, fitHouse, spotKey } = await import('../src/fit.js')
+  const { house, scanners, spots } = seedHouse()
+  const none = fitDevices(house, scanners, spots, ['my_apple_watch', 'talisman'])
+  assert.equal(none.reference, 'talisman')
+  assert.deepEqual(none.calibrations.my_apple_watch, none.calibrations.talisman)
+  assert.equal(none.fingerprints.my_apple_watch.length, 0)
+  assert.deepEqual(none.calibrations.talisman, fitHouse(house, scanners, spots).calibration)
+  // The watch reads every distance 1.5x too far at three spots.
+  const recorded = Object.fromEntries(spots.slice(0, 3).map(s => [spotKey(s), {
+    my_apple_watch: Object.fromEntries(Object.entries(s.medians).map(([k, v]) => [k, v * 1.5])),
+  }]))
+  const some = fitDevices(house, scanners, spots, ['talisman', 'my_apple_watch'], recorded)
+  assert.equal(some.fingerprints.my_apple_watch.length, 3)
+  assert.ok(some.calibrations.my_apple_watch.a < some.calibrations.talisman.a)
+  assert.equal(some.calibrations.talisman.a, none.calibrations.talisman.a)
+})

@@ -43,3 +43,20 @@ test('the marker is drawn inside the layer of its own floor', () => {
   const withPin = groups.findIndex(g => g.includes('class="pin"'))
   assert.ok(groups[withPin].includes('>1F</text>'))
 })
+
+test('renderMapAll draws a pin per device in its own colour, with a key line each', async () => {
+  const { renderMapAll } = await import('../src/render.js')
+  const est = (floor, room, position) => ({ floor, room, position, cloud: [{ floor, x: position[0], y: position[1] }] })
+  const svg = renderMapAll(house, scanners, [
+    { name: 'Talisman', tone: 0, est: est('1F', 'Den', [10, 4.5, 1]) },
+    { name: 'Watch', tone: 1, est: est('2F', 'Kitchen', [10.5, 4, 4]) },
+    { name: 'Phone', tone: 2, est: null },
+  ], '08:00 UTC')
+  assert.ok(svg.includes('class="pin"'))
+  assert.ok(svg.includes('class="pin pin1"'))
+  assert.ok(svg.includes('class="pt pt1"'))
+  assert.ok(!svg.includes('pin2'.concat('"')))
+  assert.ok(svg.includes('Watch: Kitchen · 2F'))
+  assert.ok(svg.includes('Phone: not heard'))
+  assert.ok(svg.includes('class="here1"'))
+})

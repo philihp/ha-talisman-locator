@@ -14,14 +14,18 @@ import { Aedes } from 'aedes'
 import mqtt from 'mqtt'
 
 const { spots } = JSON.parse(readFileSync(new URL('../calibration/spots.json', import.meta.url), 'utf8'))
-const statesOf = room => Object.entries(spots.find(s => s.room === room).medians).map(([k, v]) => ({
-  entity_id: `sensor.talisman_distance_to_${k}`, state: String(v), last_updated: new Date().toISOString(),
-}))
+// The Talisman's readings at a recorded spot, and the watch's: the same
+// distances, 1.5x too far (a weaker sender on a wrist).
+const statesOf = room => Object.entries(spots.find(s => s.room === room).medians).flatMap(([k, v]) => [
+  { entity_id: `sensor.talisman_distance_to_${k}`, state: String(v), last_updated: new Date().toISOString() },
+  { entity_id: `sensor.watch_distance_to_${k}`, state: String(v * 1.5), last_updated: new Date().toISOString() },
+])
 let states = statesOf('Den')
 // 10 minutes of the same readings, one every 10 s, as the history command returns them.
-const historyOf = sts => {
+const historyOf = (sts, ids) => {
   const now = Date.now() / 1000
-  return Object.fromEntries(sts.map(st => [st.entity_id, Array.from({ length: 60 }, (_, i) => ({ s: st.state, lu: now - 600 + 10 * i }))]))
+  return Object.fromEntries(sts.filter(st => ids.includes(st.entity_id))
+    .map(st => [st.entity_id, Array.from({ length: 60 }, (_, i) => ({ s: st.state, lu: now - 600 + 10 * i }))]))
 }
 let historyAsked = 0
 
@@ -58,15 +62,18 @@ test('main publishes discovery and a Den estimate, then goes offline on SIGTERM'
       else if (m.type === 'get_states') ws.send(JSON.stringify({ id: m.id, type: 'result', success: true, result: [...states, { entity_id: 'light.x', state: 'on' }] }))
       else if (m.type === 'history/history_during_period') {
         historyAsked += 1
-        assert.ok(m.entity_ids.includes('sensor.talisman_distance_to_den_switch'))
-        ws.send(JSON.stringify({ id: m.id, type: 'result', success: true, result: historyOf(states) }))
+        assert.ok(m.entity_ids.includes('sensor.talisman_distance_to_den_switch')
+          || m.entity_ids.includes('sensor.watch_distance_to_den_switch'))
+        ws.send(JSON.stringify({ id: m.id, type: 'result', success: true, result: historyOf(states, m.entity_ids) }))
       } else if (m.type === 'subscribe_events') ws.send(JSON.stringify({ id: m.id, type: 'result', success: true, result: null }))
     })
   })
   const httpPort = await listen(http)
 
   const dir = mkdtempSync(join(tmpdir(), 'tl-'))
-  writeFileSync(join(dir, 'options.json'), JSON.stringify({ beacon: 'talisman', window_seconds: 60, interval_seconds: 2 }))
+  writeFileSync(join(dir, 'options.json'), JSON.stringify({
+    beacon: 'talisman', beacons: [{ beacon: 'watch', name: 'Watch' }], window_seconds: 60, interval_seconds: 2,
+  }))
 
   const sub = mqtt.connect(`mqtt://127.0.0.1:${mqttPort}`)
   await once(sub, 'connect')
@@ -97,6 +104,28 @@ test('main publishes discovery and a Den estimate, then goes offline on SIGTERM'
   assert.ok(['particle', 'blend', 'fingerprint'].includes(state.position_source), state.position_source)
   assert.ok(Number.isFinite(state.spread))
   assert.ok(seen['talisman_locator/talisman/map'].includes('class="pt"'))
+  // The watch is a second device, with its own entities and the shared map.
+  assert.ok(await waitFor(() => seen['talisman_locator/watch/state']), 'no watch state')
+  assert.equal(JSON.parse(seen['talisman_locator/watch/state']).floor, '1F')
+  assert.ok(seen['homeassistant/sensor/talisman_locator_watch_room/config'].includes('"name":"Watch locator"'))
+  assert.ok(seen['homeassistant/image/talisman_locator_all_map/config'])
+  assert.ok(await waitFor(() => seen['talisman_locator/map']?.includes('Watch: ')), 'no shared map')
+  assert.equal(seen['talisman_locator/availability'], 'online')
+
+  // A survey spot with only a window: the add-on takes both devices'
+  // readings from the history and keeps them in recorded.json.
+  const spotsFile = join(dir, 'house', 'spots.yaml')
+  const start = new Date(Date.now() - 300_000).toISOString()
+  const end = new Date(Date.now() - 240_000).toISOString()
+  writeFileSync(spotsFile, `${readFileSync(spotsFile, 'utf8')}  - name: Den survey\n    room: Den\n    truth: [10.6, 4.9, 0.6]\n    window: ['${start}', '${end}']\n`)
+  const recordedFile = join(dir, 'house', 'recorded.json')
+  const recordedOk = () => {
+    try {
+      const r = JSON.parse(readFileSync(recordedFile, 'utf8'))[`Den survey|${start}/${end}`]
+      return r?.talisman?.den_switch > 0 && r?.watch?.den_switch > r.talisman.den_switch
+    } catch { return false }
+  }
+  assert.ok(await waitFor(recordedOk, 80), 'survey spot not recorded')
   // HA restarts: the connection drops and the first two reconnects are refused
   // (as the Supervisor proxy does while Core starts). The add-on must keep
   // trying and pick up the new readings.

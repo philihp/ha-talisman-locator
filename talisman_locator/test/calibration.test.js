@@ -22,3 +22,17 @@ test('per-scanner offsets point the right way and shrink', () => {
   assert.ok(f('loud', 4) > f('quiet', 4))
   assert.ok(Math.abs(f('unknown', 4) - cal.a * 4 ** cal.b) < 1e-9)
 })
+
+test('fitDevice finds a device that reads 2x too far, and shrinks with few samples', async () => {
+  const { fitDevice } = await import('../src/calibration.js')
+  const reference = { a: 1, b: 1, offsets: { s1: 0.1 } }
+  // True distance = half of what this device reports (a weaker sender).
+  const pairs = n => Array.from({ length: n }, (_, i) => ({ key: i % 2 ? 's1' : 's2', reported: 2 * (1 + i), actual: (1 + i) * Math.exp(i % 2 ? 0.1 : 0) }))
+  const many = fitDevice(reference, pairs(200))
+  const f = applyCalibration(many)
+  assert.ok(Math.abs(f('s2', 8) - 4) < 0.1, `s2: ${f('s2', 8)}`)
+  assert.ok(Math.abs(f('s1', 8) - 4 * Math.exp(0.1)) < 0.15, `s1: ${f('s1', 8)}`)
+  const few = fitDevice(reference, pairs(2))
+  assert.ok(few.a < 1 && few.a > many.a, `few.a ${few.a}, many.a ${many.a}`)
+  assert.deepEqual(fitDevice(reference, []), reference)
+})

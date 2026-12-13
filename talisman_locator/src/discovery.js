@@ -2,6 +2,16 @@
 // [{ topic, payload, retain }] for the shell to publish.
 import { map } from 'ramda'
 
+// The add-on's own availability: its MQTT last will. Every entity needs
+// both this and its device's availability topic to be online.
+export const ADDON_AVAILABILITY = 'talisman_locator/availability'
+export const ALL_MAP = 'talisman_locator/map'
+
+const availabilityOf = beacon => ({
+  availability: [{ topic: topics(beacon).availability }, { topic: ADDON_AVAILABILITY }],
+  availability_mode: 'all',
+})
+
 export const topics = beacon => {
   const base = `talisman_locator/${beacon}`
   return { base, state: `${base}/state`, availability: `${base}/availability`, map: `${base}/map` }
@@ -20,17 +30,17 @@ const entities = [
   { field: 'scanners', name: 'Scanners heard', icon: 'mdi:access-point', measurement: true, diagnostic: true },
 ]
 
-const deviceOf = (beacon, version) => ({
+const deviceOf = (beacon, version, name = `${beacon[0].toUpperCase()}${beacon.slice(1)}`) => ({
   identifiers: [`talisman_locator_${beacon}`],
-  name: `${beacon[0].toUpperCase()}${beacon.slice(1)} locator`,
+  name: `${name} locator`,
   manufacturer: 'talisman_locator add-on',
   model: 'BLE trilateration and particle filter',
   sw_version: version,
 })
 
-export const discoveryMessages = (beacon, version) => {
+export const discoveryMessages = (beacon, version, name) => {
   const t = topics(beacon)
-  const device = deviceOf(beacon, version)
+  const device = deviceOf(beacon, version, name)
   return map(e => ({
     topic: `homeassistant/sensor/talisman_locator_${beacon}_${e.field}/config`,
     retain: true,
@@ -40,7 +50,7 @@ export const discoveryMessages = (beacon, version) => {
       object_id: `${beacon}_locator_${e.field}`,
       state_topic: t.state,
       value_template: `{{ value_json.${e.field} }}`,
-      availability_topic: t.availability,
+      ...availabilityOf(beacon),
       icon: e.icon,
       device,
       ...(e.unit ? { unit_of_measurement: e.unit } : {}),
@@ -80,7 +90,7 @@ export const stateMessage = (beacon, est, now, choice = null, match = null) => (
 })
 
 // MQTT image entity that shows the rendered house map (SVG).
-export const mapDiscovery = (beacon, version) => ({
+export const mapDiscovery = (beacon, version, name) => ({
   topic: `homeassistant/image/talisman_locator_${beacon}_map/config`,
   retain: true,
   payload: JSON.stringify({
@@ -89,8 +99,29 @@ export const mapDiscovery = (beacon, version) => ({
     object_id: `${beacon}_locator_map`,
     image_topic: topics(beacon).map,
     content_type: 'image/svg+xml',
-    availability_topic: topics(beacon).availability,
-    device: deviceOf(beacon, version),
+    ...availabilityOf(beacon),
+    device: deviceOf(beacon, version, name),
+  }),
+})
+
+// One map with every device, on the add-on's own device.
+export const allMapDiscovery = version => ({
+  topic: 'homeassistant/image/talisman_locator_all_map/config',
+  retain: true,
+  payload: JSON.stringify({
+    name: 'Map of all devices',
+    unique_id: 'talisman_locator_all_map',
+    object_id: 'talisman_locator_all_map',
+    image_topic: ALL_MAP,
+    content_type: 'image/svg+xml',
+    availability_topic: ADDON_AVAILABILITY,
+    device: {
+      identifiers: ['talisman_locator'],
+      name: 'Talisman locator',
+      manufacturer: 'talisman_locator add-on',
+      model: 'BLE trilateration and particle filter',
+      sw_version: version,
+    },
   }),
 })
 
