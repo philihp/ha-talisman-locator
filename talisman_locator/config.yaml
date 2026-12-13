@@ -23,6 +23,7 @@ options:
   position_filter: particle
   particles: 500
   walk_speed: 1.4
+  backfill_minutes: 30
 schema:
   beacon: str
   window_seconds: int(10,600)
@@ -31,4 +32,5 @@ schema:
   position_filter: list(particle|none)
   particles: int(50,5000)
   walk_speed: float(0.2,5)
+  backfill_minutes: int(0,240)
   house_dir: str?
