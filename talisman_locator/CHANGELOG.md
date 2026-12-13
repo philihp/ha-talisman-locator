@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.0
+
+- New particle filter for the position. It replaces the floor, position
+  and room of the solver. It allows a fast walk between two readings, and
+  it recovers when it is lost. Option `position_filter: none` goes back to
+  the solver only.
+- New options `particles` (500) and `walk_speed` (1.4 m/s).
+- New Spread sensor and `spread` and `floor_share` attributes: how sure
+  the filter is.
+- The map shows a sample of the particles.
+- On the 10 covered recorded spots (2 minutes of ticks with the default
+  options), the mean error goes from 1.17 m (solver) to 0.90 m (particle
+  filter). The floor is correct on all 10.
+
 ## 0.3.1
 
 - Fix: the 0.3.0 image did not build. `.dockerignore` left out the

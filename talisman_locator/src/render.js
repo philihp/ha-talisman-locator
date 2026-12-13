@@ -33,6 +33,7 @@ const STYLE = '<style>'
   + '.out{fill:#ffffff;fill-opacity:.5;stroke:#5F5E5A;stroke-dasharray:4 3}'
   + '.here{fill:#F5C4B3;stroke:#993C1D}'
   + '.dot{fill:#085041;stroke:#ffffff}.pin{fill:#D85A30;stroke:#ffffff}.halo{fill:#D85A30;fill-opacity:.25}'
+  + '.pt{fill:#993C1D;fill-opacity:.45}'
   + '.ts{font:12px sans-serif;fill:#444441}.ts.on{font-weight:700;fill:#712B13}.th{font:600 14px sans-serif;fill:#2C2C2A}'
   + '.tb{font:600 15px sans-serif;fill:#2C2C2A}'
   + '@media (prefers-color-scheme:dark){'
@@ -40,7 +41,7 @@ const STYLE = '<style>'
   + '.teal{fill:#0F5444;stroke:#5DCAA5}.gray{fill:#3A3A38;stroke:#888780}'
   + '.out{fill:#2C2C2A;stroke:#888780}'
   + '.here{fill:#712B13;stroke:#F0997B}'
-  + '.dot{fill:#9FE1CB;stroke:#1F1F1E}.pin{stroke:#1F1F1E}'
+  + '.dot{fill:#9FE1CB;stroke:#1F1F1E}.pin{stroke:#1F1F1E}.pt{fill:#F0997B}'
   + '.ts{fill:#D3D1C7}.ts.on{fill:#F5C4B3}.th,.tb{fill:#F1EFE8}}'
   + '</style>'
 
@@ -106,7 +107,12 @@ export const renderMap = ({ floors, rooms, scannerRooms = [], footprint }, scann
       ? flatCircle('halo', est.position, 0.75, oy)
         + flatCircle('pin', est.position, 0.28, oy, ' stroke-width="2"')
       : ''
-    return `<g>${footprint ? slab(footprint, oy) : ''}${shapes}${labels}${dots}${marker}${name}</g>`
+    // The particle cloud (est.cloud: [{ floor, x, y }]) as small dots.
+    const cloud = map(p => {
+      const [x, y] = P(p.x, p.y, oy)
+      return `<circle class="pt" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.6"/>`
+    }, filter(p => p.floor === f, est?.cloud ?? [])).join('')
+    return `<g>${footprint ? slab(footprint, oy) : ''}${shapes}${labels}${dots}${cloud}${marker}${name}</g>`
   }
 
   const caption = est

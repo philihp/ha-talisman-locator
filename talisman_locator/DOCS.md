@@ -27,7 +27,8 @@ Home Assistant discovers the result as one device with these sensors:
 4. It solves the position with weighted Levenberg-Marquardt inside that floor.
 5. If the position is outside all rooms, it moves the position into the nearest room.
    A room can claim a strip of a neighbour (`claim` in `rooms.yaml`, see below).
-6. It compares the readings with the recorded spots in `spots.yaml`. If the readings are a close match (less than `fingerprint_threshold`), the room of the recorded spot replaces the solver room. This helps in rooms with no scanners nearby. A close match also moves the published position toward the recorded spot (fully at a perfect match, not at all at the threshold). The `position_source` attribute shows `solver`, `blend` or `fingerprint`.
+6. With `position_filter: particle` (the default), a particle filter replaces the floor, position and room of steps 3 to 5. See "Particle filter" below. The solver still gives the `rms` fit error.
+7. It compares the readings with the recorded spots in `spots.yaml`. If the readings are a close match (less than `fingerprint_threshold`), the room of the recorded spot replaces the solver room. This helps in rooms with no scanners nearby. A close match also moves the published position toward the recorded spot (fully at a perfect match, not at all at the threshold). The `position_source` attribute shows `solver`, `blend` or `fingerprint`.
 
 ## Configuration
 
@@ -37,7 +38,47 @@ Home Assistant discovers the result as one device with these sensors:
 | `window_seconds` | `60` | Length of the median window. |
 | `interval_seconds` | `10` | Time between two published estimates. |
 | `fingerprint_threshold` | `1.2` | Maximum fingerprint distance that replaces the solver room. Two different recorded spots are always more than 2.0 apart. |
+| `position_filter` | `particle` | `particle` uses the particle filter. `none` uses only the solver, as in 0.3. |
+| `particles` | `500` | Number of particles. More particles give a smoother estimate and use more CPU. |
+| `walk_speed` | `1.4` | Fast walking speed in m/s. It sets how far a particle can move between two ticks. |
 | `house_dir` | `/homeassistant/talisman_locator` | Folder of the house files, inside the add-on. `/homeassistant` is the Home Assistant configuration folder. |
+
+## Particle filter
+
+Each particle is one guess of where the beacon is: a floor and an x, y
+position. At first, the particles are spread over the whole house. Each
+tick does three steps:
+
+1. Predict. Each particle moves at random. Most particles take a small
+   step (the beacon is usually still). One in five takes a step for
+   `walk_speed` times the time since the last tick, so a fast walk between
+   two readings stays possible. Some of these change to the floor above or
+   below. A move that leaves all the rooms of the floor is not done.
+2. Weigh. For each particle, the add-on compares the distance to each
+   scanner with the calibrated distance that the scanner reports. The
+   error is in log distance. A distance that is too long counts less than
+   a distance that is too short, because walls make BLE read too far.
+   The same median comes back on many ticks, so each tick counts with the
+   weight `interval_seconds / window_seconds`.
+   Floors make BLE read too far, so the distances alone often cannot tell
+   two floors apart. Particles on the floor of the nearest scanner get a
+   small bonus.
+3. Resample. The add-on draws a new set of particles. Good guesses are
+   copied and bad guesses go away. 2% of the particles are drawn again at
+   random over the house, so the filter recovers when it is lost.
+
+The published floor is the floor with the most particles. The position
+is the mean of the particles on that floor. The `spread` attribute (and
+the Spread sensor) is the root mean square distance of those particles
+from the mean: a small spread means the filter is sure. `floor_share` is
+the part of the particles on that floor. The map shows a sample of the
+particles as small dots.
+
+When no scanner hears the beacon, the filter only predicts, so the cloud
+spreads out. When the house files change, the filter starts again.
+
+The random numbers come from a seeded generator, so the same readings
+always give the same result.
 
 ## House files
 
@@ -70,6 +111,10 @@ and add a spot to `spots.yaml`. To see the leave-one-out test for your
 files, run `npm run fit -- <folder>` in the repository.
 
 ## Limits
+
+- The particle filter knows the rooms but not the walls between rooms.
+  A particle can go straight from one room to the next room on the same
+  floor.
 
 - The front (street side) of 2F and 3F has no scanners. The solver
   cannot put the beacon there. Only a fingerprint match can name those
