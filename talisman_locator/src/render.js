@@ -11,7 +11,12 @@ const H = 0.5 * S
 const OX = 240
 const SLAB = 11
 const FLOOR_GAP = 185
-const WIDTH = 680
+// The frame is cut to the drawing, so that a narrow screen (a phone shows the
+// picture about 360 px wide) does not spend its width on empty margins.
+const PAD = 14
+const FLOOR_LABEL = 30
+const MIN_WIDTH = 360
+const LINE = 21
 
 const P = (u, v, oy) => [OX + (u - v) * C, oy + (u + v) * H]
 const pts = join(' ')
@@ -36,9 +41,9 @@ const STYLE = '<style>'
   + '.pt{fill:#993C1D;fill-opacity:.45}'
   + '.pin1{fill:#185FA5}.halo1{fill:#185FA5}.pt1{fill:#0C447C;fill-opacity:.45}.here1{fill:#B5D4F4;stroke:#0C447C}'
   + '.pin2{fill:#7F3FBF}.halo2{fill:#7F3FBF}.pt2{fill:#4B1F7A;fill-opacity:.45}.here2{fill:#D9C3F0;stroke:#4B1F7A}'
-  + '.k0{fill:#D85A30}.k1{fill:#185FA5}.k2{fill:#7F3FBF}.tk{font:12px sans-serif;fill:#444441}'
-  + '.ts{font:12px sans-serif;fill:#444441}.ts.on{font-weight:700;fill:#712B13}.th{font:600 14px sans-serif;fill:#2C2C2A}'
-  + '.tb{font:600 15px sans-serif;fill:#2C2C2A}'
+  + '.k0{fill:#D85A30}.k1{fill:#185FA5}.k2{fill:#7F3FBF}.tk{font:15px sans-serif;fill:#444441}'
+  + '.ts{font:15px sans-serif;fill:#444441}.ts.on{font-weight:700;fill:#712B13}.th{font:600 17px sans-serif;fill:#2C2C2A}'
+  + '.tb{font:600 17px sans-serif;fill:#2C2C2A}'
   + '@media (prefers-color-scheme:dark){'
   + '.bg{fill:#1F1F1E}.s1{fill:#2C2C2A}.s2{fill:#444441}'
   + '.teal{fill:#0F5444;stroke:#5DCAA5}.gray{fill:#3A3A38;stroke:#888780}'
@@ -132,9 +137,15 @@ const draw = (house0, scanners0, marks0, caption, key = []) => {
   const { floors, rooms, scannerRooms = [], footprint } = house
   const { w, d } = extentOf(rooms)
   const order = sortBy(f => floors[f].floorZ, keys(floors))
-  const top = 40 + 18 * key.length
+  const top = 44 + LINE * key.length
   const oyOf = f => top + FLOOR_GAP * (order.length - 1 - order.indexOf(f))
-  const height = oyOf(order[0]) + Math.round((w + d) * H) + SLAB + 64
+  // Frame of the drawing: all room corners, plus the floor names on the left.
+  const corners = map(([u, v]) => P(u, v, 0), chain(r => r.poly, rooms))
+  const [labelX] = P(0, d, 0)
+  const x0 = Math.floor(min(reduce(min, Infinity, map(c => c[0], corners)), labelX - 12) - FLOOR_LABEL - PAD)
+  const width = max(MIN_WIDTH, Math.ceil(reduce(max, -Infinity, map(c => c[0], corners)) + PAD - x0))
+  const right = x0 + width - PAD
+  const height = Math.ceil(oyOf(order[0]) + reduce(max, 0, map(c => c[1], corners)) + SLAB + PAD)
 
   const floorGroup = f => {
     const oy = oyOf(f)
@@ -170,14 +181,14 @@ const draw = (house0, scanners0, marks0, caption, key = []) => {
   }
 
   const keyLines = mapIndexed((k, i) => {
-    const y = 34 + 18 * (i + 1)
-    return `<circle class="k${k.tone}" cx="${WIDTH - 30}" cy="${y - 4}" r="5"/>`
-      + `<text class="tk" x="${WIDTH - 42}" y="${y}" text-anchor="end">${esc(k.name)}: ${esc(k.text)}</text>`
+    const y = 30 + LINE * (i + 1)
+    return `<circle class="k${k.tone}" cx="${right - 6}" cy="${y - 5}" r="6"/>`
+      + `<text class="tk" x="${right - 20}" y="${y}" text-anchor="end">${esc(k.name)}: ${esc(k.text)}</text>`
   }, key).join('')
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${height}" viewBox="0 0 ${WIDTH} ${height}">`
-    + `${STYLE}<rect class="bg" width="${WIDTH}" height="${height}" rx="16"/>`
-    + `<text class="tb" x="${WIDTH - 24}" y="34" text-anchor="end">${caption}</text>${keyLines}`
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${x0} 0 ${width} ${height}">`
+    + `${STYLE}<rect class="bg" x="${x0}" width="${width}" height="${height}" rx="16"/>`
+    + `<text class="tb" x="${right}" y="30" text-anchor="end">${caption}</text>${keyLines}`
     + `${map(floorGroup, order).join('')}</svg>`
 }
 

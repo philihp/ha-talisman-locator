@@ -78,3 +78,17 @@ test('map_rotation 180 turns the house around: the far corner comes to the top',
   assert.notEqual(flat, turnedSvg)
   assert.equal((turnedSvg.match(/<polygon class="(teal|gray|out)"/g) ?? []).length, (flat.match(/<polygon class="(teal|gray|out)"/g) ?? []).length)
 })
+
+test('the frame is cut to the drawing: every room corner is inside the viewBox', () => {
+  for (const rot of [0, 180]) {
+    const svg = renderMap({ ...house, map_rotation: rot }, scanners, null)
+    const [x0, y0, w, h] = svg.match(/viewBox="([^"]+)"/)[1].split(' ').map(Number)
+    const xy = [...svg.matchAll(/<polygon class="(?:teal|gray|out)" points="([^"]+)"/g)]
+      .flatMap(m => m[1].split(' ').map(p => p.split(',').map(Number)))
+    assert.ok(xy.length > 0)
+    assert.ok(xy.every(([x, y]) => x >= x0 && x <= x0 + w && y >= y0 && y <= y0 + h), `rotation ${rot}`)
+    // No more than a small margin on the right: a phone needs the width for the rooms.
+    assert.ok(x0 + w - Math.max(...xy.map(p => p[0])) <= 20)
+    assert.ok(w < 600)
+  }
+})

@@ -5,6 +5,8 @@
 - New `map_rotation` in `rooms.yaml` (0, 90, 180, 270): turns the house
   around on the map, so it shows the house from another corner. The
   shipped seed uses 180 (Patio and Den at the top left).
+- The map frame is cut to the drawing (about 535 px wide, was 680) and the
+  text is larger, so the map stays readable at phone width.
 
 ## 0.5.0
 
