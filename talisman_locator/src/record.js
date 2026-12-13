@@ -1,8 +1,8 @@
 // Recorded spots: readings that the add-on takes from the Home Assistant
 // history, for spots that give a time window instead of readings.
 // A survey spot in spots.yaml can be just
-//   - name: Den — couch
-//     room: Den
+//   - name: Living — couch
+//     room: Living
 //     truth: [10.6, 4.9, 0.6]
 //     window: ['2026-12-14T10:00:00Z', '2026-12-14T10:01:00Z']
 // and the add-on finds the readings of every configured device in that

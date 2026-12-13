@@ -15,10 +15,10 @@ test('discovery gives one retained config per entity, all on one device', () => 
 
 test('state message rounds the position', () => {
   const m = stateMessage('talisman', {
-    room: 'Den', floor: '1F', position: [9.5234, 4.8411, 2.2], rms: 0.81234, scanners: 9, nearest: 'den_switch', snapped: false,
+    room: 'Living', floor: '1F', position: [9.5234, 4.8411, 2.2], rms: 0.81234, scanners: 9, nearest: 'living_lamp', snapped: false,
   }, 0)
   const p = JSON.parse(m.payload)
-  assert.deepEqual([p.room, p.floor, p.x, p.y, p.z, p.rms], ['Den', '1F', 9.52, 4.84, 2.2, 0.81])
+  assert.deepEqual([p.room, p.floor, p.x, p.y, p.z, p.rms], ['Living', '1F', 9.52, 4.84, 2.2, 0.81])
 })
 
 test('no estimate publishes not_home', () => {
@@ -33,9 +33,9 @@ test('map discovery is an SVG image entity on the same device', () => {
 })
 
 test('mapKey ignores small moves but sees a room change', () => {
-  const a = { floor: '2F', room: 'Study', position: [7.50, 6.20, 3.9] }
+  const a = { floor: '2F', room: 'Office', position: [7.50, 6.20, 3.9] }
   assert.equal(mapKey(a), mapKey({ ...a, position: [7.55, 6.18, 4.0] }))
-  assert.notEqual(mapKey(a), mapKey({ ...a, room: 'Foyer' }))
+  assert.notEqual(mapKey(a), mapKey({ ...a, room: 'Hall' }))
   assert.equal(mapKey(null), 'none')
 })
 

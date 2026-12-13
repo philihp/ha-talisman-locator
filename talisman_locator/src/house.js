@@ -14,10 +14,12 @@ const readYaml = f => YAML.parse(readFileSync(f, 'utf8')) ?? {}
 
 export const FILES = ['rooms.yaml', 'scanners.yaml', 'spots.yaml']
 
+const EXAMPLE = '# This is a fictional EXAMPLE house. Replace it with your own house (see the add-on Documentation).\n'
+
 const HEADERS = {
   'rooms.yaml': '# Talisman Locator: floors and room polygons, in metres.\n'
-    + '# x is from the front (east) wall to the rear, y from the south wall to the north.\n'
-    + '# A room may claim a strip of a neighbour: claim: { Basement: 0.6 }\n',
+    + '# x is from the front wall to the rear, y from the right wall to the left.\n'
+    + '# A room may claim a strip of a neighbour: claim: { Hall: 0.6 }\n',
   'scanners.yaml': '# Talisman Locator: scanner positions. z is the height above that floor.\n',
   'spots.yaml': '# Talisman Locator: labelled spots. The add-on fits the distance calibration\n'
     + '# and the fingerprints from this file when it starts and when the file changes.\n'
@@ -27,13 +29,15 @@ const HEADERS = {
     + '# takes every device\'s readings in that window from the history.\n',
 }
 
-// The shipped seed: the defaults folder and calibration/spots.json.
+// The shipped seed: the fictional example house in the example folder. The
+// add-on writes it on the first start, so that it runs and shows the file
+// format. The user replaces it with their own house.
 export const seedHouse = () => {
-  const { _note, ...house } = readJson(here('defaults/rooms.json'))
+  const { _note, ...house } = readJson(here('example/rooms.json'))
   return {
     house,
-    scanners: readJson(here('defaults/scanners.json')).scanners,
-    spots: readJson(here('calibration/spots.json')).spots,
+    scanners: readJson(here('example/scanners.json')).scanners,
+    spots: readJson(here('example/spots.json')).spots,
   }
 }
 
@@ -73,7 +77,7 @@ export const ensureHouseDir = (dir, legacyDir) => {
   const missing = FILES.filter(f => !existsSync(join(dir, f)))
   if (missing.length === 0) return []
   const content = seedContent(legacyDir)
-  missing.forEach(f => writeFileSync(join(dir, f), HEADERS[f] + YAML.stringify(content[f], { lineWidth: 0 })))
+  missing.forEach(f => writeFileSync(join(dir, f), HEADERS[f] + EXAMPLE + YAML.stringify(content[f], { lineWidth: 0 })))
   return missing
 }
 

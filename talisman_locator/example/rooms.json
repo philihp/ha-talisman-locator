@@ -1,0 +1,19 @@
+{
+ "_note": "A fictional example house, 10 m x 8 m on three floors. Replace it with your own house: see DOCS.md. x = from the front wall toward the rear. y = from the right wall toward the left. Each room is a polygon [[x, y], ...] in metres. floorZ = floor height above the 1F floor.",
+ "floors": { "1F": { "floorZ": 0 }, "2F": { "floorZ": 3 }, "3F": { "floorZ": 6 } },
+ "rooms": [
+  { "name": "Garage", "floor": "1F", "poly": [[0, 0], [4, 0], [4, 4], [0, 4]] },
+  { "name": "Kitchen", "floor": "1F", "poly": [[4, 0], [10, 0], [10, 4], [4, 4]] },
+  { "name": "Hall", "floor": "1F", "poly": [[0, 4], [3, 4], [3, 8], [0, 8]] },
+  { "name": "Living", "floor": "1F", "poly": [[3, 4], [10, 4], [10, 8], [3, 8]] },
+  { "name": "Bedroom", "floor": "2F", "poly": [[0, 0], [5, 0], [5, 4], [0, 4]] },
+  { "name": "Bath", "floor": "2F", "poly": [[5, 0], [7, 0], [7, 4], [5, 4]] },
+  { "name": "Office", "floor": "2F", "poly": [[7, 0], [10, 0], [10, 4], [7, 4]], "labelAt": [8.5, 2] },
+  { "name": "Landing", "floor": "2F", "poly": [[0, 4], [4, 4], [4, 8], [0, 8]] },
+  { "name": "Guest", "floor": "2F", "poly": [[4, 4], [10, 4], [10, 8], [4, 8]] },
+  { "name": "Studio", "floor": "3F", "poly": [[0, 0], [6, 0], [6, 8], [0, 8]] },
+  { "name": "Attic", "floor": "3F", "poly": [[6, 0], [10, 0], [10, 8], [6, 8]] }
+ ],
+ "scannerRooms": ["Garage", "Kitchen", "Hall", "Living", "Bedroom", "Office", "Landing", "Guest", "Studio", "Attic"],
+ "footprint": [[0, 0], [10, 0], [10, 8], [0, 8]]
+}

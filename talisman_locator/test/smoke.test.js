@@ -13,14 +13,14 @@ import { WebSocketServer } from 'ws'
 import { Aedes } from 'aedes'
 import mqtt from 'mqtt'
 
-const { spots } = JSON.parse(readFileSync(new URL('../calibration/spots.json', import.meta.url), 'utf8'))
-// The Talisman's readings at a recorded spot, and the watch's: the same
+import { spots } from './support/example.js'
+// The Talisman's readings at a spot of the example house, and the watch's: the same
 // distances, 1.5x too far (a weaker sender on a wrist).
-const statesOf = room => Object.entries(spots.find(s => s.room === room).medians).flatMap(([k, v]) => [
+const statesOf = name => Object.entries(spots.find(s => s.name === name).medians).flatMap(([k, v]) => [
   { entity_id: `sensor.talisman_distance_to_${k}`, state: String(v), last_updated: new Date().toISOString() },
   { entity_id: `sensor.watch_distance_to_${k}`, state: String(v * 1.5), last_updated: new Date().toISOString() },
 ])
-let states = statesOf('Den')
+let states = statesOf('Living — couch')
 // 10 minutes of the same readings, one every 10 s, as the history command returns them.
 const historyOf = (sts, ids) => {
   const now = Date.now() / 1000
@@ -35,7 +35,7 @@ const listen = async server => {
   return server.address().port
 }
 
-test('main publishes discovery and a Den estimate, then goes offline on SIGTERM', { timeout: 60_000 }, async () => {
+test('main publishes discovery and a Living estimate, then goes offline on SIGTERM', { timeout: 60_000 }, async () => {
   const broker = await Aedes.createBroker()
   const mqttServer = createNet(broker.handle)
   const mqttPort = await listen(mqttServer)
@@ -62,8 +62,8 @@ test('main publishes discovery and a Den estimate, then goes offline on SIGTERM'
       else if (m.type === 'get_states') ws.send(JSON.stringify({ id: m.id, type: 'result', success: true, result: [...states, { entity_id: 'light.x', state: 'on' }] }))
       else if (m.type === 'history/history_during_period') {
         historyAsked += 1
-        assert.ok(m.entity_ids.includes('sensor.talisman_distance_to_den_switch')
-          || m.entity_ids.includes('sensor.watch_distance_to_den_switch'))
+        assert.ok(m.entity_ids.includes('sensor.talisman_distance_to_living_lamp')
+          || m.entity_ids.includes('sensor.watch_distance_to_living_lamp'))
         ws.send(JSON.stringify({ id: m.id, type: 'result', success: true, result: historyOf(states, m.entity_ids) }))
       } else if (m.type === 'subscribe_events') ws.send(JSON.stringify({ id: m.id, type: 'result', success: true, result: null }))
     })
@@ -93,10 +93,10 @@ test('main publishes discovery and a Den estimate, then goes offline on SIGTERM'
   }
   assert.ok(await waitFor(() => seen['talisman_locator/talisman/state']), 'no state message')
   // The first ticks can come before the backfill has placed the particles:
-  // wait for the filter to settle on the Den.
-  assert.ok(await waitFor(() => JSON.parse(seen['talisman_locator/talisman/state']).room === 'Den', 150), 'never settled on the Den')
+  // wait for the filter to settle in the Living room.
+  assert.ok(await waitFor(() => JSON.parse(seen['talisman_locator/talisman/state']).room === 'Living', 150), 'never settled in the Living room')
   const state = JSON.parse(seen['talisman_locator/talisman/state'])
-  assert.equal(state.room, 'Den')
+  assert.equal(state.room, 'Living')
   assert.equal(state.floor, '1F')
   assert.ok(historyAsked >= 1, 'no backfill request')
   assert.equal(seen['talisman_locator/talisman/availability'], 'online')
@@ -119,29 +119,29 @@ test('main publishes discovery and a Den estimate, then goes offline on SIGTERM'
   const spotsFile = join(dir, 'house', 'spots.yaml')
   const start = new Date(Date.now() - 300_000).toISOString()
   const end = new Date(Date.now() - 240_000).toISOString()
-  writeFileSync(spotsFile, `${readFileSync(spotsFile, 'utf8')}  - name: Den survey\n    room: Den\n    truth: [10.6, 4.9, 0.6]\n    window: ['${start}', '${end}']\n`)
+  writeFileSync(spotsFile, `${readFileSync(spotsFile, 'utf8')}  - name: Living survey\n    room: Living\n    truth: [7.5, 6, 0.6]\n    window: ['${start}', '${end}']\n`)
   const recordedFile = join(dir, 'house', 'recorded.json')
   const recordedOk = () => {
     try {
-      const r = JSON.parse(readFileSync(recordedFile, 'utf8'))[`Den survey|${start}/${end}`]
-      return r?.talisman?.den_switch > 0 && r?.watch?.den_switch > r.talisman.den_switch
+      const r = JSON.parse(readFileSync(recordedFile, 'utf8'))[`Living survey|${start}/${end}`]
+      return r?.talisman?.living_lamp > 0 && r?.watch?.living_lamp > r.talisman.living_lamp
     } catch { return false }
   }
   assert.ok(await waitFor(recordedOk, 80), 'survey spot not recorded')
   // HA restarts: the connection drops and the first two reconnects are refused
   // (as the Supervisor proxy does while Core starts). The add-on must keep
   // trying and pick up the new readings.
-  states = statesOf('Primary')
+  states = statesOf('Bedroom — bed')
   refuse = 2
   delete seen['talisman_locator/talisman/state']
   for (const c of wss.clients) c.terminate()
   assert.ok(await waitFor(() => seen['talisman_locator/talisman/availability'] === 'offline'), 'not offline while HA is down')
-  assert.ok(await waitFor(() => JSON.parse(seen['talisman_locator/talisman/state'] ?? '{}').room === 'Primary', 150), 'did not recover after HA restart')
+  assert.ok(await waitFor(() => JSON.parse(seen['talisman_locator/talisman/state'] ?? '{}').room === 'Bedroom', 150), 'did not recover after HA restart')
   assert.equal(seen['talisman_locator/talisman/availability'], 'online')
 
   // The house files were written for the user to edit.
-  assert.ok(readFileSync(join(dir, 'house', 'scanners.yaml'), 'utf8').includes('Den Switch'))
-  assert.ok(readFileSync(join(dir, 'house', 'spots.yaml'), 'utf8').includes('Den — couch'))
+  assert.ok(readFileSync(join(dir, 'house', 'scanners.yaml'), 'utf8').includes('Living Lamp'))
+  assert.ok(readFileSync(join(dir, 'house', 'spots.yaml'), 'utf8').includes('Living — couch'))
 
   child.kill('SIGTERM')
   await once(child, 'exit')

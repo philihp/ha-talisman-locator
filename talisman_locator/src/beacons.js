@@ -6,7 +6,7 @@ import { addIndex, filter, isNil, join, map, pipe, reject, split, uniqBy, prop, 
 
 const mapIndexed = addIndex(map)
 
-// my_apple_watch -> Philihp s apple watch
+// my_apple_watch -> My apple watch
 export const titleOf = pipe(split('_'), filter(Boolean), join(' '), s => (s ? toUpper(s[0]) + s.slice(1) : s))
 
 const entryOf = b => (typeof b === 'string' ? { id: b } : { id: b?.beacon, name: b?.name })

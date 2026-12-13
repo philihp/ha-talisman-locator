@@ -1,10 +1,22 @@
 # Changelog
 
+## 0.6.0
+
+- The shipped seed is now a fictional example house. The repository no
+  longer holds a real house: the rooms, scanners and spots of your house
+  stay only in `talisman_locator/` in your Home Assistant configuration
+  folder. An install with these files sees no change.
+- The tests use the example house. `tools/example.js` makes its spot
+  readings from the geometry.
+- New room key `label`: a short name for the map. It replaces a list of
+  short names in the code.
+- `npm run fit` without a folder reports on the example house. It no
+  longer writes files.
+
 ## 0.5.1
 
 - New `map_rotation` in `rooms.yaml` (0, 90, 180, 270): turns the house
-  around on the map, so it shows the house from another corner. The
-  shipped seed uses 180 (Patio and Den at the top left).
+  around on the map, so it shows the house from another corner.
 - The map frame is cut to the drawing (about 535 px wide, was 680) and the
   text is larger, so the map stays readable at phone width.
 - The floors on the map are stacked with the smallest gap at which no
@@ -42,15 +54,14 @@
 - New Spread sensor and `spread` and `floor_share` attributes: how sure
   the filter is.
 - The map shows a sample of the particles.
-- On the 10 covered recorded spots (2 minutes of ticks with the default
-  options), the mean error goes from 1.17 m (solver) to 0.90 m (particle
-  filter). The floor is correct on all 10.
+- On 10 recorded spots (2 minutes of ticks with the default options),
+  the mean error goes from 1.17 m (solver) to 0.90 m (particle filter).
+  The floor is correct on all 10.
 
 ## 0.3.1
 
 - Fix: the 0.3.0 image did not build. `.dockerignore` left out the
-  `calibration/` folder, which the Dockerfile now copies (it holds the
-  seed spots for the first start).
+  folder with the seed spots, which the Dockerfile now copies.
 
 ## 0.3.0
 
@@ -75,20 +86,18 @@
   `fingerprint_threshold`. A new `position_source` attribute says
   `solver`, `blend` or `fingerprint`. This fixes places where one
   scanner reads much closer than it is, so trilateration alone is wrong.
-- New recorded spot: the south side of the Den (1.2 m from the south
-  wall, 1.5 m from the east wall, 0.6 m up). There the Den Switch reads
-  about 1.7 m instead of the true 3.0 m. The other labelled spots confirm
-  that the switch position is correct, so this spot is a fingerprint only.
+- New recorded spot where one switch reads about 1.7 m instead of the
+  true 3.0 m. The other labelled spots confirm that the switch position
+  is correct, so this spot is a fingerprint only.
 - Shipped spots now also fill missing keys (such as `at`) in a spot of
   the same name in the config folder copy.
 
 ## 0.2.4
 
 - Room bias: a room in `rooms.json` can claim a strip of a neighbour with
-  `claim: { <neighbour>: <metres> }`. The Den claims 0.6 m of the Basement,
-  because the solver often stops just short of that wall when the beacon
-  is in the Den.
-- New recorded spot: the middle of the Den couch. It is a fingerprint
+  `claim: { <neighbour>: <metres> }`, for a wall where the solver often
+  stops just short.
+- New recorded spot. It is a fingerprint
   only (`calibrate: false` in `calibration/spots.json`), so the distance
   calibration does not change.
 - Shipped fingerprints that the config folder copy lacks are now added

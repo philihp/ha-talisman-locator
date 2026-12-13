@@ -1,0 +1,15 @@
+{
+ "_note": "Scanner positions in the example house. z is the height above that floor. entity is the Bermuda distance sensor of the Talisman to that scanner.",
+ "scanners": [
+  { "name": "Garage Switch", "entity": "sensor.talisman_distance_to_garage_switch", "floor": "1F", "x": 1.5, "y": 0.1, "z": 1.2 },
+  { "name": "Kitchen Switch", "entity": "sensor.talisman_distance_to_kitchen_switch", "floor": "1F", "x": 9.9, "y": 1, "z": 1.2 },
+  { "name": "Hall Switch", "entity": "sensor.talisman_distance_to_hall_switch", "floor": "1F", "x": 0.1, "y": 6, "z": 1.2 },
+  { "name": "Living Lamp", "entity": "sensor.talisman_distance_to_living_lamp", "floor": "1F", "x": 8, "y": 7.9, "z": 0.8 },
+  { "name": "Bedroom Switch", "entity": "sensor.talisman_distance_to_bedroom_switch", "floor": "2F", "x": 0.1, "y": 2, "z": 1.2 },
+  { "name": "Office Switch", "entity": "sensor.talisman_distance_to_office_switch", "floor": "2F", "x": 9.9, "y": 3, "z": 1.2 },
+  { "name": "Landing Switch", "entity": "sensor.talisman_distance_to_landing_switch", "floor": "2F", "x": 2, "y": 4.1, "z": 1.2 },
+  { "name": "Guest Switch", "entity": "sensor.talisman_distance_to_guest_switch", "floor": "2F", "x": 6, "y": 7.9, "z": 1.2 },
+  { "name": "Studio Lamp", "entity": "sensor.talisman_distance_to_studio_lamp", "floor": "3F", "x": 0.5, "y": 0.5, "z": 0.8 },
+  { "name": "Attic Switch", "entity": "sensor.talisman_distance_to_attic_switch", "floor": "3F", "x": 9.9, "y": 4, "z": 1.2 }
+ ]
+}
