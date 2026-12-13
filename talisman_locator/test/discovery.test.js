@@ -38,3 +38,14 @@ test('mapKey ignores small moves but sees a room change', () => {
   assert.notEqual(mapKey(a), mapKey({ ...a, room: 'Foyer' }))
   assert.equal(mapKey(null), 'none')
 })
+
+test('every entity needs both its device and the add-on to be online', async () => {
+  const { ADDON_AVAILABILITY, allMapDiscovery } = await import('../src/discovery.js')
+  const p = JSON.parse(discoveryMessages('my_apple_watch', '0.5.0', 'Watch')[0].payload)
+  assert.equal(p.availability_mode, 'all')
+  assert.deepEqual(p.availability.map(a => a.topic), [topics('my_apple_watch').availability, ADDON_AVAILABILITY])
+  assert.equal(p.device.name, 'Watch locator')
+  const all = JSON.parse(allMapDiscovery('0.5.0').payload)
+  assert.equal(all.image_topic, 'talisman_locator/map')
+  assert.equal(all.availability_topic, ADDON_AVAILABILITY)
+})

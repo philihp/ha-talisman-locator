@@ -1,17 +1,23 @@
 // Add-on entry point: the only impure module.
-// In:  Home Assistant websocket (state_changed for sensor.<beacon>_distance_to_*).
-// Out: MQTT discovery + one JSON state message every interval.
-import { readFileSync, existsSync } from 'node:fs'
+// In:  Home Assistant websocket (state_changed for sensor.<device>_distance_to_*,
+//      and the history for backfills and survey spots).
+// Out: MQTT discovery + one JSON state message per device every interval.
+import { readFileSync, existsSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import mqtt from 'mqtt'
-import { filter, forEach } from 'ramda'
+import { chain, filter, forEach, map } from 'ramda'
 import { addSample, prune, medians, parseState, updateLatest, withHeld } from './window.js'
 import { buildReadings, estimate, keyOfEntity } from './locate.js'
 import { init as initCloud, step as stepCloud, summary as cloudSummary, withParticles, sampleOf } from './particle.js'
 import { blendPosition, matchFingerprint, chooseRoom } from './fingerprint.js'
-import { renderMap } from './render.js'
+import { renderMap, renderMapAll } from './render.js'
 import { historySamples, joinLatest, joinWindows, replay } from './replay.js'
-import { discoveryMessages, stateMessage, topics, mapDiscovery, mapKey } from './discovery.js'
-import { boundsOf, fitHouse } from './fit.js'
+import {
+  ADDON_AVAILABILITY, ALL_MAP, allMapDiscovery, discoveryMessages, stateMessage, topics, mapDiscovery, mapKey,
+} from './discovery.js'
+import { boundsOf, fitDevices } from './fit.js'
+import { beaconOfEntity, beaconsOf, entityOf } from './beacons.js'
+import { addRecording, mediansOfHistory, missingRecordings } from './record.js'
 import { ensureHouseDir, readHouseDir, versionOf } from './house.js'
 
 const VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url))).version
@@ -26,14 +32,15 @@ const log = (...a) => console.log(new Date().toISOString(), ...a)
 const readJson = f => JSON.parse(readFileSync(f, 'utf8'))
 
 const options = existsSync(OPTIONS_FILE) ? readJson(OPTIONS_FILE) : {}
-const beacon = options.beacon ?? 'talisman'
+const beacons = beaconsOf(options)
+const ids = beacons.map(b => b.id)
 const windowSeconds = options.window_seconds ?? 60
 const intervalSeconds = options.interval_seconds ?? 10
 const useParticles = (options.position_filter ?? 'particle') === 'particle'
+const backfillMinutes = options.backfill_minutes ?? 30
 // The medians come from a window that is longer than the interval, so the
 // same readings come back on many ticks. The evidence exponent counts each
 // reading about once over the window.
-const backfillMinutes = options.backfill_minutes ?? 30
 const particleOpts = {
   count: options.particles ?? 500,
   walkSpeed: options.walk_speed ?? 1.4,
@@ -44,59 +51,80 @@ const particleOpts = {
 // Assistant config folder). On the first start, the add-on writes them from
 // the shipped seed and from the files of an older version in CONFIG_DIR.
 const HOUSE_DIR = options.house_dir ?? process.env.HOUSE_DIR ?? '/homeassistant/talisman_locator'
+const RECORDED_FILE = join(HOUSE_DIR, 'recorded.json')
+
+// Readings that the add-on took from the history for spots with a window.
+let recorded = {}
+try { recorded = existsSync(RECORDED_FILE) ? readJson(RECORDED_FILE) : {} } catch (e) { log(`ignoring ${RECORDED_FILE}: ${e.message}`) }
+const saveRecorded = () => writeFileSync(RECORDED_FILE, `${JSON.stringify(recorded, null, 1)}\n`)
 
 const loadConfig = () => {
   const { house, scanners, spots } = readHouseDir(HOUSE_DIR)
-  const { calibration, fingerprints } = fitHouse(house, scanners, spots)
+  const fitted = fitDevices(house, scanners, spots, ids, recorded)
+  const scannerKeys = scanners.map(s => keyOfEntity(s.entity))
   return {
-    house, floors: house.floors, rooms: house.rooms, scanners, calibration, fingerprints,
+    house, floors: house.floors, rooms: house.rooms, scanners, spots,
     footprint: boundsOf(house.rooms),
+    reference: fitted.reference,
+    calibrations: fitted.calibrations,
+    fingerprints: fitted.fingerprints,
+    matchers: Object.fromEntries(ids.map(id => [id, matchFingerprint(fitted.fingerprints[id], scannerKeys)])),
   }
 }
+// The view of the configuration for one device: its own calibration.
+const configOf = (c, id) => ({ ...c, calibration: c.calibrations[id] })
+
+const describe = c => ids.map(id => `${id} a=${c.calibrations[id].a} b=${c.calibrations[id].b}, `
+  + `${c.fingerprints[id].length} spots${id === c.reference ? ' (reference)' : ''}`).join('; ')
 
 const written = ensureHouseDir(HOUSE_DIR, CONFIG_DIR)
 if (written.length) log(`wrote ${written.join(', ')} to ${HOUSE_DIR}`)
 let config = loadConfig()
 let houseVersion = versionOf(HOUSE_DIR)
-log(`talisman_locator ${VERSION}: beacon=${beacon}, house ${HOUSE_DIR}, ${config.scanners.length} scanners, ${config.fingerprints.length} spots, window ${windowSeconds}s, `
+log(`talisman_locator ${VERSION}: devices ${ids.join(', ')}, house ${HOUSE_DIR}, ${config.scanners.length} scanners, window ${windowSeconds}s, `
   + `filter ${useParticles ? `particle (${particleOpts.count}, ${particleOpts.walkSpeed} m/s)` : 'none'}, supervisor token ${TOKEN ? 'present' : 'MISSING'}`)
+log(`calibration: ${describe(config)}`)
 
-const prefix = `sensor.${beacon}_distance_to_`
-const matcherOf = c => matchFingerprint(c.fingerprints, c.scanners.map(s => keyOfEntity(s.entity)))
-let match = matcherOf(config)
-let cloud = initCloud(config, particleOpts)
+// --- state held by the shell, one entry per device ---
+const fresh = id => ({
+  window: [], latest: {}, cloud: initCloud(configOf(config, id), particleOpts), lastMap: null, lastMapAt: 0,
+})
+let devices = Object.fromEntries(ids.map(id => [id, fresh(id)]))
+const update = (id, f) => { devices = { ...devices, [id]: f(devices[id]) } }
 let lastTickAt = Date.now()
+let allMap = { key: null, at: 0 }
 
 // Reload the house files when one changes. A file that does not parse
 // keeps the last good configuration, so a typo never stops the add-on.
-const reloadIfChanged = () => {
-  const v = versionOf(HOUSE_DIR)
-  if (v === houseVersion) return
-  houseVersion = v
+// keepClouds: a new recording changes only the fit, not the house.
+const refit = (why, keepClouds) => {
   try {
     config = loadConfig()
-    match = matcherOf(config)
-    cloud = initCloud(config, particleOpts)
-    lastMap = null
-    log(`reloaded ${HOUSE_DIR}: ${config.scanners.length} scanners, ${config.fingerprints.length} spots, `
-      + `calibration a=${config.calibration.a} b=${config.calibration.b}`)
+    if (!keepClouds) devices = Object.fromEntries(ids.map(id => [id, { ...devices[id], cloud: fresh(id).cloud }]))
+    devices = Object.fromEntries(ids.map(id => [id, { ...devices[id], lastMap: null }]))
+    allMap = { key: null, at: 0 }
+    log(`${why}: ${config.scanners.length} scanners; calibration: ${describe(config)}`)
   } catch (e) {
     log(`could not reload ${HOUSE_DIR}, keeping the last good files: ${e.message}`)
   }
 }
+const reloadIfChanged = () => {
+  const v = versionOf(HOUSE_DIR)
+  if (v === houseVersion) return
+  houseVersion = v
+  refit(`reloaded ${HOUSE_DIR}`, false)
+  // A new survey spot may need readings from the history.
+  if (haUp) recordMissing()
+}
 const choose = chooseRoom(options.fingerprint_threshold ?? 1.2)
 const blend = blendPosition(options.fingerprint_threshold ?? 1.2)
-const isOurs = id => id?.startsWith(prefix)
+const deviceOfEntity = beaconOfEntity(beacons)
 
-// --- state held by the shell ---
-let window = []
-let latest = {}
-let lastMap = null
-let lastMapAt = 0
 const push = (entityId, state, t) => {
+  const id = deviceOfEntity(entityId)
+  if (!id) return
   const sample = { key: keyOfEntity(entityId), value: parseState(state), t }
-  window = addSample(sample)(window)
-  latest = updateLatest(sample)(latest)
+  update(id, d => ({ ...d, window: addSample(sample)(d.window), latest: updateLatest(sample)(d.latest) }))
 }
 
 // --- MQTT ---
@@ -107,22 +135,23 @@ const supervisorGet = async path => {
 }
 
 const mqttCreds = await supervisorGet('/services/mqtt')
-const t = topics(beacon)
 const client = mqtt.connect({
   host: mqttCreds.host,
   port: mqttCreds.port,
   protocol: mqttCreds.ssl ? 'mqtts' : 'mqtt',
   username: mqttCreds.username,
   password: mqttCreds.password,
-  will: { topic: t.availability, payload: 'offline', retain: true },
+  will: { topic: ADDON_AVAILABILITY, payload: 'offline', retain: true },
 })
 const publish = ({ topic, payload, retain }) => client.publish(topic, payload, { retain })
 
 client.on('connect', () => {
   log('mqtt connected')
-  forEach(publish, [...discoveryMessages(beacon, VERSION), mapDiscovery(beacon, VERSION)])
-  lastMap = null
-  publish({ topic: t.availability, payload: 'online', retain: true })
+  forEach(publish, chain(b => [...discoveryMessages(b.id, VERSION, b.name), mapDiscovery(b.id, VERSION, b.name)], beacons))
+  if (beacons.length > 1) publish(allMapDiscovery(VERSION))
+  devices = Object.fromEntries(ids.map(id => [id, { ...devices[id], lastMap: null }]))
+  allMap = { key: null, at: 0 }
+  publish({ topic: ADDON_AVAILABILITY, payload: 'online', retain: true })
 })
 client.on('error', e => log('mqtt error', e.message))
 
@@ -133,6 +162,7 @@ client.on('error', e => log('mqtt error', e.message))
 let ha = null
 let lastHaMessageAt = 0
 let haUp = false
+let recordMissing = () => {}
 
 const connectHa = (attempt = 0) => {
   const ws = new WebSocket(`ws://${SUPERVISOR}/core/websocket`)
@@ -148,12 +178,59 @@ const connectHa = (attempt = 0) => {
     log(`ha websocket ${why}, retry in ${wait}s`)
     setTimeout(() => connectHa(attempt + 1), wait * 1000)
   }
-  const send = msg => {
+  // Results of commands that wait for an answer, by message id.
+  const pending = new Map()
+  const send = (msg, onResult) => {
     const n = id++
+    if (onResult) pending.set(n, onResult)
     ws.send(JSON.stringify({ id: n, ...msg }))
     return n
   }
-  let historyId = null
+  const history = (entityIds, start, end, onResult) => send({
+    type: 'history/history_during_period',
+    start_time: new Date(start).toISOString(),
+    ...(end ? { end_time: new Date(end).toISOString() } : {}),
+    entity_ids: entityIds,
+    minimal_response: true,
+    no_attributes: true,
+    include_start_time_state: true,
+    significant_changes_only: false,
+  }, onResult)
+  const entitiesOf = beacon => config.scanners.map(s => entityOf(beacon)(keyOfEntity(s.entity)))
+
+  // Backfill: run the particle filter over the last backfill_minutes of
+  // each device's distances, so it starts warm.
+  const backfill = beacon => history(entitiesOf(beacon), Date.now() - backfillMinutes * 60_000, null, msg => {
+    if (!msg.success) {
+      log(`backfill ${beacon} failed: ${msg.error?.message ?? 'no history'}`)
+      return
+    }
+    const now = Date.now()
+    const samples = historySamples(msg.result)
+    const cfg = configOf(config, beacon)
+    const back = replay({ config: cfg, opts: particleOpts, windowSeconds, intervalSeconds })(
+      samples, now - backfillMinutes * 60_000, now, initCloud(cfg, particleOpts),
+    )
+    update(beacon, d => ({
+      ...d, cloud: back.cloud, window: joinWindows(back.window, d.window), latest: joinLatest(back.latest, d.latest),
+    }))
+    const last = back.path.at(-1)
+    log(`backfill ${beacon}: ${samples.length} readings over ${backfillMinutes} min, ${back.path.length} ticks`
+      + (last ? `, now ${last.floor} (${last.x.toFixed(1)}, ${last.y.toFixed(1)}) spread ${last.spread.toFixed(2)} m` : ''))
+  })
+
+  // Survey spots with a window: take each device's readings from the history.
+  recordMissing = () => {
+    const missing = missingRecordings(config.spots, ids, recorded, Date.now())
+    forEach(({ key, beacon, start, end }) => history(entitiesOf(beacon), start, end, msg => {
+      const meds = msg.success ? mediansOfHistory(msg.result, start, end) : null
+      recorded = addRecording(recorded, key, beacon, meds)
+      try { saveRecorded() } catch (e) { log(`could not write ${RECORDED_FILE}: ${e.message}`) }
+      log(`recorded ${key.split('|')[0]} for ${beacon}: ${meds ? `${Object.keys(meds).length} scanners` : 'no readings'}`)
+      if (meds) refit('refitted', true)
+    }), missing)
+  }
+
   ws.addEventListener('message', ({ data }) => {
     lastHaMessageAt = Date.now()
     const msg = JSON.parse(data)
@@ -163,49 +240,23 @@ const connectHa = (attempt = 0) => {
       log('ha connected')
       attempt = 0
       haUp = true
-      // Readings from before a disconnect are stale: start the window again
+      // Readings from before a disconnect are stale: start the windows again
       // from the states that get_states returns.
-      window = []
-      latest = {}
-      // Backfill: ask for the last backfill_minutes of distances and run
-      // the particle filter over them, so it starts warm.
-      historyId = useParticles && backfillMinutes > 0
-        ? send({
-          type: 'history/history_during_period',
-          start_time: new Date(Date.now() - backfillMinutes * 60_000).toISOString(),
-          entity_ids: config.scanners.map(s => s.entity),
-          minimal_response: true,
-          no_attributes: true,
-          include_start_time_state: true,
-          significant_changes_only: false,
-        })
-        : null
-      send({ type: 'get_states' })
+      devices = Object.fromEntries(ids.map(i => [i, { ...devices[i], window: [], latest: {} }]))
+      if (useParticles && backfillMinutes > 0) forEach(backfill, ids)
+      recordMissing()
+      send({ type: 'get_states' }, res => {
+        const now = Date.now()
+        forEach(st => push(st.entity_id, st.state, now), filter(st => deviceOfEntity(st.entity_id), res.result ?? []))
+      })
       send({ type: 'subscribe_events', event_type: 'state_changed' })
-    } else if (msg.type === 'result' && msg.id === historyId) {
-      historyId = null
-      if (!msg.success) {
-        log(`backfill failed: ${msg.error?.message ?? 'no history'}`)
-        return
-      }
-      const now = Date.now()
-      const samples = historySamples(msg.result)
-      const back = replay({ config, opts: particleOpts, windowSeconds, intervalSeconds })(
-        samples, now - backfillMinutes * 60_000, now, initCloud(config, particleOpts),
-      )
-      cloud = back.cloud
-      window = joinWindows(back.window, window)
-      latest = joinLatest(back.latest, latest)
-      lastTickAt = now
-      const last = back.path.at(-1)
-      log(`backfill: ${samples.length} readings over ${backfillMinutes} min, ${back.path.length} ticks`
-        + (last ? `, now ${last.floor} (${last.x.toFixed(1)}, ${last.y.toFixed(1)}) spread ${last.spread.toFixed(2)} m` : ''))
-    } else if (msg.type === 'result' && Array.isArray(msg.result)) {
-      const now = Date.now()
-      forEach(s => push(s.entity_id, s.state, now), filter(s => isOurs(s.entity_id), msg.result))
+    } else if (msg.type === 'result' && pending.has(msg.id)) {
+      const onResult = pending.get(msg.id)
+      pending.delete(msg.id)
+      onResult(msg)
     } else if (msg.type === 'event') {
       const { entity_id: eid, new_state: ns } = msg.event.data
-      if (isOurs(eid) && ns) push(eid, ns.state, Date.parse(ns.last_updated) || Date.now())
+      if (ns) push(eid, ns.state, Date.parse(ns.last_updated) || Date.now())
     }
   })
   ws.addEventListener('close', () => retry('closed'))
@@ -221,42 +272,69 @@ setInterval(() => {
 }, 30_000)
 
 // --- tick ---
-setInterval(() => {
-  const now = Date.now()
-  reloadIfChanged()
-  window = prune(now, windowSeconds)(window)
-  const meds = withHeld(latest, now, windowSeconds * 10)(medians(window))
-  const dt = (now - lastTickAt) / 1000
-  lastTickAt = now
-  if (useParticles) cloud = stepCloud(config, particleOpts)(dt, buildReadings(config)(meds))(cloud)
+// One device: its window, median, particle step and estimate.
+const tickDevice = (now, dt) => id => {
+  const cfg = configOf(config, id)
+  const d = devices[id]
+  const window = prune(now, windowSeconds)(d.window)
+  const meds = withHeld(d.latest, now, windowSeconds * 10)(medians(window))
+  const cloud = useParticles ? stepCloud(cfg, particleOpts)(dt, buildReadings(cfg)(meds))(d.cloud) : d.cloud
   const solved = useParticles
-    ? withParticles(config.rooms)(estimate(config)(meds), cloudSummary(config.floors, particleOpts)(cloud))
-    : estimate(config)(meds)
-  const fp = solved ? match(meds) : null
+    ? withParticles(cfg.rooms)(estimate(cfg)(meds), cloudSummary(cfg.floors, particleOpts)(cloud))
+    : estimate(cfg)(meds)
+  const fp = solved ? config.matchers[id](meds) : null
   const choice = solved ? choose(solved, fp) : null
   const est = solved ? blend(solved, fp, choice.floor) : null
-  if (!client.connected) return
-  // While HA data is missing, show the entities as unavailable, not a stale room.
-  publish({ topic: t.availability, payload: haUp ? 'online' : 'offline', retain: true })
-  if (!haUp) return
-  publish(stateMessage(beacon, est, now, choice, fp))
-  // Redraw the map only when the room, floor or rounded position changes,
-  // and at least every 5 minutes so the caption time stays fresh.
+  devices = { ...devices, [id]: { ...d, window, cloud } }
   const shown = est
     ? { ...est, room: choice.room, floor: choice.floor, cloud: useParticles ? sampleOf(80)(cloud) : [] }
     : null
-  const key = mapKey(shown)
-  if (key !== lastMap || now - lastMapAt > 300_000) {
-    const hhmm = new Date(now).toISOString().slice(11, 16)
-    const svg = renderMap(config.house, config.scanners, shown && { ...shown, updated: `${hhmm} UTC` })
-    publish({ topic: t.map, payload: svg, retain: true })
-    lastMap = key
-    lastMapAt = now
+  return { id, est, choice, fp, shown }
+}
+
+let sinceRecordCheck = 0
+setInterval(() => {
+  const now = Date.now()
+  reloadIfChanged()
+  const dt = (now - lastTickAt) / 1000
+  lastTickAt = now
+  const results = map(tickDevice(now, dt), ids)
+  // A spot's window may end after the add-on started: look again every 5 minutes.
+  sinceRecordCheck += dt
+  if (haUp && sinceRecordCheck > 300) {
+    sinceRecordCheck = 0
+    recordMissing()
+  }
+  if (!client.connected) return
+  // While HA data is missing, show the entities as unavailable, not a stale room.
+  forEach(id => publish({ topic: topics(id).availability, payload: haUp ? 'online' : 'offline', retain: true }), ids)
+  if (!haUp) return
+  const hhmm = `${new Date(now).toISOString().slice(11, 16)} UTC`
+  forEach(({ id, est, choice, fp, shown }) => {
+    publish(stateMessage(id, est, now, choice, fp))
+    // Redraw the map only when the room, floor or rounded position changes,
+    // and at least every 5 minutes so the caption time stays fresh.
+    const key = mapKey(shown)
+    const d = devices[id]
+    if (key !== d.lastMap || now - d.lastMapAt > 300_000) {
+      const svg = renderMap(config.house, config.scanners, shown && { ...shown, updated: hhmm })
+      publish({ topic: topics(id).map, payload: svg, retain: true })
+      update(id, x => ({ ...x, lastMap: key, lastMapAt: now }))
+    }
+  }, results)
+  if (beacons.length > 1) {
+    const key = results.map(r => mapKey(r.shown)).join('/')
+    if (key !== allMap.key || now - allMap.at > 300_000) {
+      const ests = map(r => ({ ...beacons.find(b => b.id === r.id), est: r.shown }), results)
+      publish({ topic: ALL_MAP, payload: renderMapAll(config.house, config.scanners, ests, hhmm), retain: true })
+      allMap = { key, at: now }
+    }
   }
 }, intervalSeconds * 1000)
 
 const stop = () => {
-  publish({ topic: t.availability, payload: 'offline', retain: true })
+  forEach(id => publish({ topic: topics(id).availability, payload: 'offline', retain: true }), ids)
+  publish({ topic: ADDON_AVAILABILITY, payload: 'offline', retain: true })
   client.end(false, {}, () => process.exit(0))
 }
 process.on('SIGTERM', stop)

@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.5.0
+
+- Several devices: the new option `beacons` lists the devices to locate
+  (for example the Talisman, a watch and a phone through Private BLE
+  Device). Each device gets its own entities, map and particle filter.
+  The older option `beacon` still works.
+- Calibration for each device: a device gets the calibration of the
+  reference device, plus its own level and per-scanner offsets, fitted
+  from its recorded spots. The fingerprints are per device.
+- Survey spots: a spot in `spots.yaml` can give a time window instead of
+  readings. The add-on takes each device's readings from the history and
+  keeps them in `recorded.json`.
+- New "Map of all devices" image entity, with one colour for each device.
+- Every entity is now also unavailable when the add-on stops
+  (`talisman_locator/availability`).
+
 ## 0.4.0
 
 - New particle filter for the position. It replaces the floor, position
