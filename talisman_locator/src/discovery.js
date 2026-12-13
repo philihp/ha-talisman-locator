@@ -16,6 +16,7 @@ const entities = [
   { field: 'y', name: 'Y', unit: 'm', icon: 'mdi:axis-y-arrow', measurement: true },
   { field: 'z', name: 'Z', unit: 'm', icon: 'mdi:axis-z-arrow', measurement: true },
   { field: 'rms', name: 'Fit error', unit: 'm', icon: 'mdi:target', measurement: true, diagnostic: true },
+  { field: 'spread', name: 'Spread', unit: 'm', icon: 'mdi:blur', measurement: true, diagnostic: true },
   { field: 'scanners', name: 'Scanners heard', icon: 'mdi:access-point', measurement: true, diagnostic: true },
 ]
 
@@ -23,7 +24,7 @@ const deviceOf = (beacon, version) => ({
   identifiers: [`talisman_locator_${beacon}`],
   name: `${beacon[0].toUpperCase()}${beacon.slice(1)} locator`,
   manufacturer: 'talisman_locator add-on',
-  model: 'BLE trilateration',
+  model: 'BLE trilateration and particle filter',
   sw_version: version,
 })
 
@@ -68,12 +69,14 @@ export const stateMessage = (beacon, est, now, choice = null, match = null) => (
       z: round(est.position[2]),
       position_source: est.positionSource ?? 'solver',
       rms: round(est.rms),
+      spread: round(est.spread),
+      floor_share: round(est.floorShare),
       scanners: est.scanners,
       nearest: est.nearest,
       snapped: est.snapped,
       updated: new Date(now).toISOString(),
     }
-    : { room: 'not_home', floor: null, x: null, y: null, z: null, rms: null, scanners: 0, updated: new Date(now).toISOString() }),
+    : { room: 'not_home', floor: null, x: null, y: null, z: null, rms: null, spread: null, scanners: 0, updated: new Date(now).toISOString() }),
 })
 
 // MQTT image entity that shows the rendered house map (SVG).

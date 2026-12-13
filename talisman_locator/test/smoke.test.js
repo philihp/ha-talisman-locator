@@ -83,6 +83,9 @@ test('main publishes discovery and a Den estimate, then goes offline on SIGTERM'
   assert.ok(seen['homeassistant/image/talisman_locator_talisman_map/config'])
   assert.ok(seen['talisman_locator/talisman/map']?.startsWith('<svg'))
   assert.ok(seen['talisman_locator/talisman/map'].includes('class="here"'))
+  assert.ok(['particle', 'blend', 'fingerprint'].includes(state.position_source), state.position_source)
+  assert.ok(Number.isFinite(state.spread))
+  assert.ok(seen['talisman_locator/talisman/map'].includes('class="pt"'))
   // HA restarts: the connection drops and the first two reconnects are refused
   // (as the Supervisor proxy does while Core starts). The add-on must keep
   // trying and pick up the new readings.
