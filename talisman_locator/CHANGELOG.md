@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.2
+
+- Less flicker: the map is drawn again only when a device changes room or
+  floor, moves `map_min_move` metres (new option, default 1) from where
+  the last map showed it, or after 5 minutes. Before, a move of 0.25 m
+  was enough, so the map changed almost every tick and the dashboard
+  loaded the image again each time.
+
 ## 0.6.1
 
 - The floors on the map overlap again, so the map is shorter. A floor

@@ -125,7 +125,15 @@ export const allMapDiscovery = version => ({
   }),
 })
 
-// A key that changes only when the map would look different.
-export const mapKey = est => (est
-  ? `${est.floor}|${est.room}|${Math.round(est.position[0] * 4)}|${Math.round(est.position[1] * 4)}`
-  : 'none')
+// Whether the map must be drawn again. drawn: what the last map showed,
+// as { est } (est is null when the device was not heard), or null when no
+// map is drawn yet. A new room or floor, or a move of minMove metres or more
+// from the drawn position, needs a new map. Smaller moves do not: each new
+// image makes the dashboard load it again, which flickers.
+export const mapMoved = minMove => (drawn, est) => {
+  if (!drawn) return true
+  const was = drawn.est
+  if (!was || !est) return was !== est
+  if (was.floor !== est.floor || was.room !== est.room) return true
+  return Math.hypot(was.position[0] - est.position[0], was.position[1] - est.position[1]) >= minMove
+}

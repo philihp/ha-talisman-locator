@@ -13,7 +13,7 @@ import { blendPosition, matchFingerprint, chooseRoom } from './fingerprint.js'
 import { renderMap, renderMapAll } from './render.js'
 import { historySamples, joinLatest, joinWindows, replay } from './replay.js'
 import {
-  ADDON_AVAILABILITY, ALL_MAP, allMapDiscovery, discoveryMessages, stateMessage, topics, mapDiscovery, mapKey,
+  ADDON_AVAILABILITY, ALL_MAP, allMapDiscovery, discoveryMessages, stateMessage, topics, mapDiscovery, mapMoved,
 } from './discovery.js'
 import { boundsOf, fitDevices } from './fit.js'
 import { beaconOfEntity, beaconsOf, entityOf } from './beacons.js'
@@ -39,6 +39,7 @@ const intervalSeconds = options.interval_seconds ?? 10
 const useParticles = (options.position_filter ?? 'particle') === 'particle'
 const backfillMinutes = options.backfill_minutes ?? 30
 const mapTheme = options.map_theme ?? 'auto'
+const moved = mapMoved(options.map_min_move ?? 1)
 // The medians come from a window that is longer than the interval, so the
 // same readings come back on many ticks. The evidence exponent counts each
 // reading about once over the window.
@@ -93,7 +94,7 @@ const fresh = id => ({
 let devices = Object.fromEntries(ids.map(id => [id, fresh(id)]))
 const update = (id, f) => { devices = { ...devices, [id]: f(devices[id]) } }
 let lastTickAt = Date.now()
-let allMap = { key: null, at: 0 }
+let allMap = { drawn: null, at: 0 }
 
 // Reload the house files when one changes. A file that does not parse
 // keeps the last good configuration, so a typo never stops the add-on.
@@ -103,7 +104,7 @@ const refit = (why, keepClouds) => {
     config = loadConfig()
     if (!keepClouds) devices = Object.fromEntries(ids.map(id => [id, { ...devices[id], cloud: fresh(id).cloud }]))
     devices = Object.fromEntries(ids.map(id => [id, { ...devices[id], lastMap: null }]))
-    allMap = { key: null, at: 0 }
+    allMap = { drawn: null, at: 0 }
     log(`${why}: ${config.scanners.length} scanners; calibration: ${describe(config)}`)
   } catch (e) {
     log(`could not reload ${HOUSE_DIR}, keeping the last good files: ${e.message}`)
@@ -151,7 +152,7 @@ client.on('connect', () => {
   forEach(publish, chain(b => [...discoveryMessages(b.id, VERSION, b.name), mapDiscovery(b.id, VERSION, b.name)], beacons))
   if (beacons.length > 1) publish(allMapDiscovery(VERSION))
   devices = Object.fromEntries(ids.map(id => [id, { ...devices[id], lastMap: null }]))
-  allMap = { key: null, at: 0 }
+  allMap = { drawn: null, at: 0 }
   publish({ topic: ADDON_AVAILABILITY, payload: 'online', retain: true })
 })
 client.on('error', e => log('mqtt error', e.message))
@@ -313,22 +314,22 @@ setInterval(() => {
   const hhmm = `${new Date(now).toISOString().slice(11, 16)} UTC`
   forEach(({ id, est, choice, fp, shown }) => {
     publish(stateMessage(id, est, now, choice, fp))
-    // Redraw the map only when the room, floor or rounded position changes,
-    // and at least every 5 minutes so the caption time stays fresh.
-    const key = mapKey(shown)
+    // Redraw the map only when the room or floor changes or the position
+    // moves map_min_move metres, and at least every 5 minutes so the caption
+    // time stays fresh.
     const d = devices[id]
-    if (key !== d.lastMap || now - d.lastMapAt > 300_000) {
+    if (moved(d.lastMap, shown) || now - d.lastMapAt > 300_000) {
       const svg = renderMap(config.house, config.scanners, shown && { ...shown, updated: hhmm }, { theme: mapTheme })
       publish({ topic: topics(id).map, payload: svg, retain: true })
-      update(id, x => ({ ...x, lastMap: key, lastMapAt: now }))
+      update(id, x => ({ ...x, lastMap: { est: shown }, lastMapAt: now }))
     }
   }, results)
   if (beacons.length > 1) {
-    const key = results.map(r => mapKey(r.shown)).join('/')
-    if (key !== allMap.key || now - allMap.at > 300_000) {
+    const anyMoved = results.some(r => moved(allMap.drawn && { est: allMap.drawn[r.id] ?? null }, r.shown))
+    if (anyMoved || now - allMap.at > 300_000) {
       const ests = map(r => ({ ...beacons.find(b => b.id === r.id), est: r.shown }), results)
       publish({ topic: ALL_MAP, payload: renderMapAll(config.house, config.scanners, ests, hhmm, { theme: mapTheme }), retain: true })
-      allMap = { key, at: now }
+      allMap = { drawn: Object.fromEntries(results.map(r => [r.id, r.shown])), at: now }
     }
   }
 }, intervalSeconds * 1000)

@@ -183,6 +183,14 @@ take the median of each `sensor.<beacon>_distance_to_*` over that time,
 and add a spot to `spots.yaml`. To see the leave-one-out test for your
 files, run `npm run fit -- <folder>` in the repository.
 
+### Map updates
+
+The add-on draws the map again when a device changes room or floor, when
+it moves `map_min_move` metres (option, default 1) from where the map
+shows it, and at least every 5 minutes. Each new map makes the dashboard
+load the image again. A larger `map_min_move` gives fewer updates and less
+flicker. A smaller one makes the marker follow small moves.
+
 ### Map overlap
 
 `map_overlap` at the top of `rooms.yaml` sets how far each floor covers
