@@ -42,7 +42,7 @@ export const mergeSpots = (defaults, user) => [
 // spot with a known position (`at`) on the same floor as the published one.
 export const blendPosition = (threshold = 1.2) => (est, match, floor) => {
   if (!est || !match?.at || match.floor !== floor || !(match.distance < threshold)) {
-    return { ...est, positionSource: 'solver' }
+    return { ...est, positionSource: est?.positionSource ?? 'solver' }
   }
   const w = 1 - match.distance / threshold
   return {

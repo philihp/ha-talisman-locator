@@ -5,9 +5,11 @@ import { readFileSync, existsSync } from 'node:fs'
 import mqtt from 'mqtt'
 import { filter, forEach } from 'ramda'
 import { addSample, prune, medians, parseState, updateLatest, withHeld } from './window.js'
-import { estimate, keyOfEntity } from './locate.js'
+import { buildReadings, estimate, keyOfEntity } from './locate.js'
+import { init as initCloud, step as stepCloud, summary as cloudSummary, withParticles, sampleOf } from './particle.js'
 import { blendPosition, matchFingerprint, chooseRoom } from './fingerprint.js'
 import { renderMap } from './render.js'
+import { historySamples, joinLatest, joinWindows, replay } from './replay.js'
 import { discoveryMessages, stateMessage, topics, mapDiscovery, mapKey } from './discovery.js'
 import { boundsOf, fitHouse } from './fit.js'
 import { ensureHouseDir, readHouseDir, versionOf } from './house.js'
@@ -27,6 +29,16 @@ const options = existsSync(OPTIONS_FILE) ? readJson(OPTIONS_FILE) : {}
 const beacon = options.beacon ?? 'talisman'
 const windowSeconds = options.window_seconds ?? 60
 const intervalSeconds = options.interval_seconds ?? 10
+const useParticles = (options.position_filter ?? 'particle') === 'particle'
+// The medians come from a window that is longer than the interval, so the
+// same readings come back on many ticks. The evidence exponent counts each
+// reading about once over the window.
+const backfillMinutes = options.backfill_minutes ?? 30
+const particleOpts = {
+  count: options.particles ?? 500,
+  walkSpeed: options.walk_speed ?? 1.4,
+  evidence: Math.min(1, intervalSeconds / windowSeconds),
+}
 
 // The house files live in HOUSE_DIR (talisman_locator/ in the Home
 // Assistant config folder). On the first start, the add-on writes them from
@@ -46,11 +58,14 @@ const written = ensureHouseDir(HOUSE_DIR, CONFIG_DIR)
 if (written.length) log(`wrote ${written.join(', ')} to ${HOUSE_DIR}`)
 let config = loadConfig()
 let houseVersion = versionOf(HOUSE_DIR)
-log(`talisman_locator ${VERSION}: beacon=${beacon}, house ${HOUSE_DIR}, ${config.scanners.length} scanners, ${config.fingerprints.length} spots, window ${windowSeconds}s, supervisor token ${TOKEN ? 'present' : 'MISSING'}`)
+log(`talisman_locator ${VERSION}: beacon=${beacon}, house ${HOUSE_DIR}, ${config.scanners.length} scanners, ${config.fingerprints.length} spots, window ${windowSeconds}s, `
+  + `filter ${useParticles ? `particle (${particleOpts.count}, ${particleOpts.walkSpeed} m/s)` : 'none'}, supervisor token ${TOKEN ? 'present' : 'MISSING'}`)
 
 const prefix = `sensor.${beacon}_distance_to_`
 const matcherOf = c => matchFingerprint(c.fingerprints, c.scanners.map(s => keyOfEntity(s.entity)))
 let match = matcherOf(config)
+let cloud = initCloud(config, particleOpts)
+let lastTickAt = Date.now()
 
 // Reload the house files when one changes. A file that does not parse
 // keeps the last good configuration, so a typo never stops the add-on.
@@ -61,6 +76,7 @@ const reloadIfChanged = () => {
   try {
     config = loadConfig()
     match = matcherOf(config)
+    cloud = initCloud(config, particleOpts)
     lastMap = null
     log(`reloaded ${HOUSE_DIR}: ${config.scanners.length} scanners, ${config.fingerprints.length} spots, `
       + `calibration a=${config.calibration.a} b=${config.calibration.b}`)
@@ -132,7 +148,12 @@ const connectHa = (attempt = 0) => {
     log(`ha websocket ${why}, retry in ${wait}s`)
     setTimeout(() => connectHa(attempt + 1), wait * 1000)
   }
-  const send = msg => ws.send(JSON.stringify({ id: id++, ...msg }))
+  const send = msg => {
+    const n = id++
+    ws.send(JSON.stringify({ id: n, ...msg }))
+    return n
+  }
+  let historyId = null
   ws.addEventListener('message', ({ data }) => {
     lastHaMessageAt = Date.now()
     const msg = JSON.parse(data)
@@ -146,8 +167,39 @@ const connectHa = (attempt = 0) => {
       // from the states that get_states returns.
       window = []
       latest = {}
+      // Backfill: ask for the last backfill_minutes of distances and run
+      // the particle filter over them, so it starts warm.
+      historyId = useParticles && backfillMinutes > 0
+        ? send({
+          type: 'history/history_during_period',
+          start_time: new Date(Date.now() - backfillMinutes * 60_000).toISOString(),
+          entity_ids: config.scanners.map(s => s.entity),
+          minimal_response: true,
+          no_attributes: true,
+          include_start_time_state: true,
+          significant_changes_only: false,
+        })
+        : null
       send({ type: 'get_states' })
       send({ type: 'subscribe_events', event_type: 'state_changed' })
+    } else if (msg.type === 'result' && msg.id === historyId) {
+      historyId = null
+      if (!msg.success) {
+        log(`backfill failed: ${msg.error?.message ?? 'no history'}`)
+        return
+      }
+      const now = Date.now()
+      const samples = historySamples(msg.result)
+      const back = replay({ config, opts: particleOpts, windowSeconds, intervalSeconds })(
+        samples, now - backfillMinutes * 60_000, now, initCloud(config, particleOpts),
+      )
+      cloud = back.cloud
+      window = joinWindows(back.window, window)
+      latest = joinLatest(back.latest, latest)
+      lastTickAt = now
+      const last = back.path.at(-1)
+      log(`backfill: ${samples.length} readings over ${backfillMinutes} min, ${back.path.length} ticks`
+        + (last ? `, now ${last.floor} (${last.x.toFixed(1)}, ${last.y.toFixed(1)}) spread ${last.spread.toFixed(2)} m` : ''))
     } else if (msg.type === 'result' && Array.isArray(msg.result)) {
       const now = Date.now()
       forEach(s => push(s.entity_id, s.state, now), filter(s => isOurs(s.entity_id), msg.result))
@@ -174,7 +226,12 @@ setInterval(() => {
   reloadIfChanged()
   window = prune(now, windowSeconds)(window)
   const meds = withHeld(latest, now, windowSeconds * 10)(medians(window))
-  const solved = estimate(config)(meds)
+  const dt = (now - lastTickAt) / 1000
+  lastTickAt = now
+  if (useParticles) cloud = stepCloud(config, particleOpts)(dt, buildReadings(config)(meds))(cloud)
+  const solved = useParticles
+    ? withParticles(config.rooms)(estimate(config)(meds), cloudSummary(config.floors, particleOpts)(cloud))
+    : estimate(config)(meds)
   const fp = solved ? match(meds) : null
   const choice = solved ? choose(solved, fp) : null
   const est = solved ? blend(solved, fp, choice.floor) : null
@@ -185,7 +242,9 @@ setInterval(() => {
   publish(stateMessage(beacon, est, now, choice, fp))
   // Redraw the map only when the room, floor or rounded position changes,
   // and at least every 5 minutes so the caption time stays fresh.
-  const shown = est ? { ...est, room: choice.room, floor: choice.floor } : null
+  const shown = est
+    ? { ...est, room: choice.room, floor: choice.floor, cloud: useParticles ? sampleOf(80)(cloud) : [] }
+    : null
   const key = mapKey(shown)
   if (key !== lastMap || now - lastMapAt > 300_000) {
     const hhmm = new Date(now).toISOString().slice(11, 16)
