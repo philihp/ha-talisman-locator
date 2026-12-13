@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { map } from 'ramda'
-import { discoveryMessages, mapDiscovery, mapKey, stateMessage, topics } from '../src/discovery.js'
+import { discoveryMessages, mapDiscovery, mapMoved, stateMessage, topics } from '../src/discovery.js'
 
 test('discovery gives one retained config per entity, all on one device', () => {
   const msgs = discoveryMessages('talisman', '0.1.0')
@@ -32,11 +32,18 @@ test('map discovery is an SVG image entity on the same device', () => {
   assert.equal(p.device.identifiers[0], 'talisman_locator_talisman')
 })
 
-test('mapKey ignores small moves but sees a room change', () => {
-  const a = { floor: '2F', room: 'Office', position: [7.50, 6.20, 3.9] }
-  assert.equal(mapKey(a), mapKey({ ...a, position: [7.55, 6.18, 4.0] }))
-  assert.notEqual(mapKey(a), mapKey({ ...a, room: 'Hall' }))
-  assert.equal(mapKey(null), 'none')
+test('mapMoved: a new room or a long move needs a new map, a small move does not', () => {
+  const a = { room: 'Living', floor: '1F', position: [7.5, 6, 0.6] }
+  const moved = mapMoved(1)
+  const drawn = { est: a }
+  assert.equal(moved(null, a), true)
+  assert.equal(moved(drawn, { ...a, position: [8.2, 6.5, 0.6] }), false)
+  assert.equal(moved(drawn, { ...a, position: [8.5, 6, 0.6] }), true)
+  assert.equal(moved(drawn, { ...a, room: 'Hall' }), true)
+  assert.equal(moved(drawn, { ...a, floor: '2F' }), true)
+  assert.equal(moved(drawn, null), true)
+  assert.equal(moved({ est: null }, null), false)
+  assert.equal(moved({ est: null }, a), true)
 })
 
 test('every entity needs both its device and the add-on to be online', async () => {
