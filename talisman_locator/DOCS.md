@@ -183,6 +183,18 @@ take the median of each `sensor.<beacon>_distance_to_*` over that time,
 and add a spot to `spots.yaml`. To see the leave-one-out test for your
 files, run `npm run fit -- <folder>` in the repository.
 
+### Map overlap
+
+`map_overlap` at the top of `rooms.yaml` sets how far each floor covers
+the floor below it on the map: a strip of that many metres along the back
+edges (default 0.9, about 3 ft). A larger value makes the map shorter. A
+floor never covers a room name of a floor below it, so a room name near
+the back can keep the floors further apart.
+
+```yaml
+map_overlap: 0.9
+```
+
 ### Map colours
 
 The option `map_theme` sets the map colours: `auto` (default) follows the

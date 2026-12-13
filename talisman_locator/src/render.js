@@ -137,8 +137,8 @@ export const turnHouse = (house, scanners, marks) => {
 
 // --- floor stacking ---
 // Each floor is drawn as its room polygons plus the slab below them. A floor
-// above may cover part of a floor below, but never one of its room labels
-// (labelGap).
+// above covers a strip along the back edges of the floor below (stackGap),
+// but never one of its room labels (labelGap).
 // Screen edges of the isometric polygons are never vertical, so the top and
 // bottom of a floor at a screen x are piecewise linear, and the worst x is
 // always at a corner. All in screen units, with the floor at oy = 0.
@@ -164,6 +164,31 @@ const floorSpanAt = polys => x => {
     ? [reduce(min, Infinity, map(s => s[0], spans)), reduce(max, -Infinity, map(s => s[1], spans)) + SLAB]
     : null
 }
+
+
+// The gap (screen y) at which the floor above just touches the floor below.
+export const floorGap = (below, above) => {
+  const lower = screenPolys(below)
+  const upper = screenPolys(above)
+  const xs = map(p => p[0], chain(identity, [...lower, ...upper]))
+  const need = filter(Number.isFinite, map(x => {
+    const l = floorSpanAt(lower)(x)
+    const u = floorSpanAt(upper)(x)
+    return l && u ? u[1] - l[0] : NaN
+  }, xs))
+  return need.length ? reduce(max, 0, need) : 0
+}
+
+// Metres of the floor below that the floor above covers, along its back edges.
+export const DEFAULT_OVERLAP = 0.9
+
+// How far one floor sits below another: the touching gap less the overlap,
+// so that the floor above covers a strip `overlap` metres deep along the back
+// edges of the floor below. An edge of the plan runs at a slope of H / C on
+// screen, so a strip d metres deep across it is 2 * H * d px high. The room
+// names of the floor below always stay clear (labelGap).
+export const stackGap = (below, above, overlap = DEFAULT_OVERLAP) =>
+  max(floorGap(below, above) - 2 * H * overlap, labelGap(below, above))
 
 
 // The room labels of a floor as screen boxes { x1, x2, top }, with the floor
@@ -204,15 +229,15 @@ const draw = (house0, scanners0, marks0, caption, key = [], theme = 'auto') => {
   const { w, d } = extentOf(rooms)
   const order = sortBy(f => floors[f].floorZ, keys(floors))
   const top = 44 + LINE * key.length
-  // The top floor sits at `top`. Each floor below sits as high as it can
-  // while no floor above it covers one of its room labels: the floors may
-  // overlap, but the labels stay readable.
+  // The top floor sits at `top`. Each floor below sits so that each floor
+  // above covers only a strip along its back edges (map_overlap, in metres)
+  // and none of its room names.
   const roomsOf = f => filter(r => r.floor === f, rooms)
   const oys = reduce(
     (acc, i) => ({
       ...acc,
       [order[i]]: reduce(max, top, map(
-        j => acc[order[j]] + labelGap(roomsOf(order[i]), roomsOf(order[j])),
+        j => acc[order[j]] + stackGap(roomsOf(order[i]), roomsOf(order[j]), house.map_overlap),
         range(i + 1, order.length),
       )),
     }),

@@ -3,8 +3,9 @@
 ## 0.6.1
 
 - The floors on the map overlap again, so the map is shorter. A floor
-  stops just short of the room names of the floors below it, so every
-  room name stays readable.
+  covers a strip along the back edges of the floor below it, 0.9 m
+  (3 ft) deep by default. Set `map_overlap` (metres) in `rooms.yaml` to
+  change it. A floor never covers a room name of a floor below it.
 - New option `map_theme` (`auto`, `light`, `dark`). `auto` follows the
   dark mode of the device. The Home Assistant app does not always pass
   its dark mode to the image, so set `light` or `dark` to fix the colours.

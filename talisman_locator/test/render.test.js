@@ -108,6 +108,20 @@ test('labelGap: the floor above may overlap the floor below, but not its labels'
   assert.equal(labelGap(square(0, 0, 1), square(10, 0, 1)), 0)
 })
 
+test('stackGap: the floor above covers a strip of the given depth, but no label', async () => {
+  const { floorGap, stackGap } = await import('../src/render.js')
+  const plain = sq => [{ name: 'A', label: false, poly: [[0, 0], [sq, 0], [sq, sq], [0, sq]] }]
+  // Two 4 m squares touch at a gap of 8 * 14 + 11 px. A 0.9 m strip is
+  // 2 * 14 * 0.9 px high on screen.
+  assert.equal(floorGap(plain(4), plain(4)), 8 * 14 + 11)
+  assert.equal(stackGap(plain(4), plain(4), 0.9), 8 * 14 + 11 - 2 * 14 * 0.9)
+  assert.equal(stackGap(plain(4), plain(4), 0), 8 * 14 + 11)
+  // A label in the middle of the floor below wins over a deep overlap.
+  const named = [{ ...plain(4)[0], label: undefined }]
+  const { labelGap } = await import('../src/render.js')
+  assert.equal(stackGap(named, plain(4), 3), labelGap(named, plain(4)))
+})
+
 test('every room label stays clear of the floors above it', () => {
   for (const rot of [0, 90, 180, 270]) {
     const svg = renderMap({ ...house, map_rotation: rot }, scanners, null)
