@@ -1,6 +1,6 @@
 // Isometric SVG of the house with the beacon on it. Pure: data in, string out.
 // Floors are stacked bottom (first in rooms.yaml) to top. All colours are CSS
-// classes with a light palette and a prefers-color-scheme: dark palette, so
+// classes with a light palette and a dark palette (see styleOf), so
 // the picture follows the light or dark mode of the device that shows it.
 import { addIndex, chain, filter, identity, join, keys, map, max, min, range, reduce, sortBy } from 'ramda'
 
@@ -31,7 +31,7 @@ const flatCircle = (cls, [u, v], r, oy, extra = '') => {
 
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
-const STYLE = '<style>'
+const LIGHT = ''
   + '.bg{fill:#F1EFE8}.s1{fill:#5F5E5A}.s2{fill:#888780}'
   + '.teal{fill:#9FE1CB;stroke:#0F6E56}.gray{fill:#D3D1C7;stroke:#5F5E5A}'
   + '.out{fill:#ffffff;fill-opacity:.5;stroke:#5F5E5A;stroke-dasharray:4 3}'
@@ -43,15 +43,22 @@ const STYLE = '<style>'
   + '.k0{fill:#D85A30}.k1{fill:#185FA5}.k2{fill:#7F3FBF}.tk{font:15px sans-serif;fill:#444441}'
   + '.ts{font:15px sans-serif;fill:#444441}.ts.on{font-weight:700;fill:#712B13}.th{font:600 17px sans-serif;fill:#2C2C2A}'
   + '.tb{font:600 17px sans-serif;fill:#2C2C2A}'
-  + '@media (prefers-color-scheme:dark){'
+// Dark colours. They only override the light ones.
+const DARK = ''
   + '.bg{fill:#1F1F1E}.s1{fill:#2C2C2A}.s2{fill:#444441}'
   + '.teal{fill:#0F5444;stroke:#5DCAA5}.gray{fill:#3A3A38;stroke:#888780}'
   + '.out{fill:#2C2C2A;stroke:#888780}'
   + '.here{fill:#712B13;stroke:#F0997B}'
   + '.dot{fill:#9FE1CB;stroke:#1F1F1E}.pin{stroke:#1F1F1E}.pt{fill:#F0997B}'
   + '.pt1{fill:#85B7EB}.here1{fill:#0C447C;stroke:#85B7EB}.pt2{fill:#C9A6EC}.here2{fill:#4B1F7A;stroke:#C9A6EC}.tk{fill:#D3D1C7}'
-  + '.ts{fill:#D3D1C7}.ts.on{fill:#F5C4B3}.th,.tb{fill:#F1EFE8}}'
-  + '</style>'
+  + '.ts{fill:#D3D1C7}.ts.on{fill:#F5C4B3}.th,.tb{fill:#F1EFE8}'
+
+// theme: 'auto' follows the dark mode of the device (prefers-color-scheme),
+// 'light' and 'dark' fix the colours. An <img> does not always see the dark
+// mode of the page around it (the Home Assistant app shows the image light
+// after a refresh), so a fixed theme is the reliable choice there.
+export const styleOf = theme => `<style>${LIGHT}${
+  theme === 'dark' ? DARK : theme === 'light' ? '' : `@media (prefers-color-scheme:dark){${DARK}}`}</style>`
 
 const bbox = poly => ({
   minX: reduce(min, Infinity, map(p => p[0], poly)),
@@ -129,9 +136,9 @@ export const turnHouse = (house, scanners, marks) => {
 }
 
 // --- floor stacking ---
-// Each floor is drawn as its room polygons plus the slab below them. The gap
-// between two floors is the smallest one at which the floor above does not
-// cover any part of the floor below: the shapes touch but do not overlap.
+// Each floor is drawn as its room polygons plus the slab below them. A floor
+// above covers a strip along the back edges of the floor below (stackGap),
+// but never one of its room labels (labelGap).
 // Screen edges of the isometric polygons are never vertical, so the top and
 // bottom of a floor at a screen x are piecewise linear, and the worst x is
 // always at a corner. All in screen units, with the floor at oy = 0.
@@ -158,7 +165,8 @@ const floorSpanAt = polys => x => {
     : null
 }
 
-// The gap (screen y) between the floor below and the floor above.
+
+// The gap (screen y) at which the floor above just touches the floor below.
 export const floorGap = (below, above) => {
   const lower = screenPolys(below)
   const upper = screenPolys(above)
@@ -171,18 +179,70 @@ export const floorGap = (below, above) => {
   return need.length ? reduce(max, 0, need) : 0
 }
 
+// Metres of the floor below that the floor above covers, along its back edges.
+export const DEFAULT_OVERLAP = 0.9
+
+// How far one floor sits below another: the touching gap less the overlap,
+// so that the floor above covers a strip `overlap` metres deep along the back
+// edges of the floor below. An edge of the plan runs at a slope of H / C on
+// screen, so a strip d metres deep across it is 2 * H * d px high. The room
+// names of the floor below always stay clear (labelGap).
+// A missing or bad overlap (not a number, or below 0) uses the default or 0.
+const overlapOf = v => (typeof v === 'number' && Number.isFinite(v) ? max(0, v) : DEFAULT_OVERLAP)
+export const stackGap = (below, above, overlap) =>
+  max(floorGap(below, above) - 2 * H * overlapOf(overlap), labelGap(below, above))
+
+
+// The room labels of a floor as screen boxes { x1, x2, top }, with the floor
+// at oy = 0. A 15 px sans-serif letter is about 8.5 px wide; the text is
+// centred on its point.
+const CHAR = 8.5
+const TEXT_HALF = 9
+// Room left clear between a label and the floor above it.
+const LABEL_CLEAR = 3
+const labelBoxes = rooms => map(r => {
+  const [x, y] = P(...labelPoint(r), 0)
+  const half = (CHAR * String(r.label ?? r.name).length) / 2
+  return { x1: x - half, x2: x + half, top: y - TEXT_HALF }
+}, filter(r => r.label !== false, rooms))
+
+// The gap (screen y) between a lower floor and a floor above it at which the
+// upper floor may cover the lower one, but no room label of the lower floor.
+// The bottom of the upper floor is piecewise linear in x, so the worst x is
+// an end of a label or a corner of the upper floor inside it.
+export const labelGap = (below, above) => {
+  const upper = screenPolys(above)
+  const corners = map(p => p[0], chain(identity, upper))
+  const need = chain(({ x1, x2, top }) => {
+    const xs = [x1, x2, ...filter(x => x > x1 && x < x2, corners)]
+    return filter(Number.isFinite, map(x => {
+      const u = floorSpanAt(upper)(x)
+      return u ? u[1] + LABEL_CLEAR - top : NaN
+    }, xs))
+  }, labelBoxes(below))
+  return reduce(max, 0, need)
+}
+
 // marks: [{ floor, room, position, cloud?, tone?, name? }], caption: string,
 // key: [{ name, tone, text }] (a line per device under the caption, or empty).
-const draw = (house0, scanners0, marks0, caption, key = []) => {
+const draw = (house0, scanners0, marks0, caption, key = [], theme = 'auto') => {
   const { house, scanners, marks } = turnHouse(house0, scanners0, marks0)
   const { floors, rooms, scannerRooms = [], footprint } = house
   const { w, d } = extentOf(rooms)
   const order = sortBy(f => floors[f].floorZ, keys(floors))
   const top = 44 + LINE * key.length
-  // The top floor sits at `top`; each floor below sits exactly one gap lower.
+  // The top floor sits at `top`. Each floor below sits so that each floor
+  // above covers only a strip along its back edges (map_overlap, in metres)
+  // and none of its room names.
   const roomsOf = f => filter(r => r.floor === f, rooms)
   const oys = reduce(
-    (acc, i) => ({ ...acc, [order[i]]: acc[order[i + 1]] + floorGap(roomsOf(order[i]), roomsOf(order[i + 1])) }),
+    (acc, i) => ({
+      ...acc,
+      [order[i]]: reduce(max, top, map(
+        j => acc[order[j]] + stackGap(roomsOf(order[i]), roomsOf(order[j]), house.map_overlap),
+        range(i + 1, order.length),
+      )),
+    }),
     { [order[order.length - 1]]: top },
     range(0, order.length - 1).reverse(),
   )
@@ -235,25 +295,27 @@ const draw = (house0, scanners0, marks0, caption, key = []) => {
   }, key).join('')
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${x0} 0 ${width} ${height}">`
-    + `${STYLE}<rect class="bg" x="${x0}" width="${width}" height="${height}" rx="16"/>`
+    + `${styleOf(theme)}<rect class="bg" x="${x0}" width="${width}" height="${height}" rx="16"/>`
     + `<text class="tb" x="${right}" y="30" text-anchor="end">${caption}</text>${keyLines}`
     + `${map(floorGroup, order).join('')}</svg>`
 }
 
 // house: { floors, rooms, scannerRooms, footprint }, scanners, est (or null)
-export const renderMap = (house, scanners, est) => draw(
+export const renderMap = (house, scanners, est, { theme } = {}) => draw(
   house, scanners, est ? [{ ...est, tone: 0 }] : [],
   est
     ? `${esc(est.room ?? 'unknown')} · ${esc(est.floor)}${est.updated ? ` · ${esc(est.updated)}` : ''}`
     : 'Not heard by any scanner',
+  [], theme,
 )
 
 // All devices on one map. ests: [{ name, tone, est (or null) }], updated: string.
-export const renderMapAll = (house, scanners, ests, updated) => draw(
+export const renderMapAll = (house, scanners, ests, updated, { theme } = {}) => draw(
   house, scanners,
   map(e => ({ ...e.est, tone: e.tone }), filter(e => e.est, ests)),
   esc(updated ? `All devices · ${updated}` : 'All devices'),
   map(e => ({
     name: e.name, tone: e.tone, text: e.est ? `${e.est.room ?? 'unknown'} · ${e.est.floor}` : 'not heard',
   }), ests),
+  theme,
 )

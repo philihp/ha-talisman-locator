@@ -92,20 +92,68 @@ test('the frame is cut to the drawing: every room corner is inside the viewBox',
   }
 })
 
-test('floorGap: the floor above just touches the floor below, with no overlap', async () => {
-  const { floorGap } = await import('../src/render.js')
-  const square = (x, y, s) => [{ poly: [[x, y], [x + s, y], [x + s, y + s], [x, y + s]] }]
-  // Same square: the gap is its whole screen height (2 * 14 px per metre on the
-  // diagonal) plus the 11 px slab.
-  assert.equal(floorGap(square(0, 0, 1), square(0, 0, 1)), 2 * 14 + 11)
-  // A small room above the far corner of a big floor needs less gap than the
-  // whole big floor: only the part right under it counts.
-  const big = square(0, 0, 4)
-  const small = square(0, 0, 1)
-  assert.ok(floorGap(big, small) < floorGap(big, big))
-  assert.ok(floorGap(big, small) > 0)
-  // Floors that do not share any screen x need no gap.
-  assert.equal(floorGap(square(0, 0, 1), square(10, 0, 1)), 0)
+test('labelGap: the floor above may overlap the floor below, but not its labels', async () => {
+  const { labelGap } = await import('../src/render.js')
+  const square = (x, y, s, name = 'A') => [{ name, poly: [[x, y], [x + s, y], [x + s, y + s], [x, y + s]] }]
+  // A label at the centre of a 4 m square: the 4 m square above must stop
+  // 3 px above the top of the text (the text is 9 px over its point).
+  // On screen, a metre along x or y is 14 px down. The bottom corner of the
+  // square above is (4 + 4) * 14 px below its origin, plus the 11 px slab.
+  // The label point is (2 + 2) * 14 px below the origin of the floor below.
+  assert.equal(labelGap(square(0, 0, 4), square(0, 0, 4)), 8 * 14 + 11 + 3 - (4 * 14 - 9))
+  // This is less than the gap at which the two floors just touch.
+  assert.ok(labelGap(square(0, 0, 4), square(0, 0, 4)) < 8 * 14 + 11)
+  // A floor with no labels needs no gap, nor does a floor above that misses them.
+  assert.equal(labelGap([{ ...square(0, 0, 4)[0], label: false }], square(0, 0, 4)), 0)
+  assert.equal(labelGap(square(0, 0, 1), square(10, 0, 1)), 0)
+})
+
+test('stackGap: the floor above covers a strip of the given depth, but no label', async () => {
+  const { floorGap, stackGap } = await import('../src/render.js')
+  const plain = sq => [{ name: 'A', label: false, poly: [[0, 0], [sq, 0], [sq, sq], [0, sq]] }]
+  // Two 4 m squares touch at a gap of 8 * 14 + 11 px. A 0.9 m strip is
+  // 2 * 14 * 0.9 px high on screen.
+  assert.equal(floorGap(plain(4), plain(4)), 8 * 14 + 11)
+  assert.equal(stackGap(plain(4), plain(4), 0.9), 8 * 14 + 11 - 2 * 14 * 0.9)
+  assert.equal(stackGap(plain(4), plain(4), 0), 8 * 14 + 11)
+  // A bad value: the default for a missing or non-number one, 0 for a negative one.
+  assert.equal(stackGap(plain(4), plain(4)), stackGap(plain(4), plain(4), 0.9))
+  assert.equal(stackGap(plain(4), plain(4), 'lots'), stackGap(plain(4), plain(4), 0.9))
+  assert.equal(stackGap(plain(4), plain(4), -2), 8 * 14 + 11)
+  // A label in the middle of the floor below wins over a deep overlap.
+  const named = [{ ...plain(4)[0], label: undefined }]
+  const { labelGap } = await import('../src/render.js')
+  assert.equal(stackGap(named, plain(4), 3), labelGap(named, plain(4)))
+})
+
+test('every room label stays clear of the floors above it', () => {
+  for (const rot of [0, 90, 180, 270]) {
+    const svg = renderMap({ ...house, map_rotation: rot }, scanners, null)
+    const groups = svg.split('<g>').slice(1)
+    const polysOf = g => [...g.matchAll(/<polygon class="(?:teal|gray|out|here\d?)" points="([^"]+)"/g)]
+      .map(m => m[1].split(' ').map(p => p.split(',').map(Number)))
+    const labelsOf = g => [...g.matchAll(/<text class="ts[^"]*" x="([^"]+)" y="([^"]+)"/g)].map(m => [+m[1], +m[2]])
+    // A point is inside a convex polygon when it is on the same side of every edge.
+    const inside = ([x, y]) => poly => {
+      const sides = poly.map(([x1, y1], k) => {
+        const [x2, y2] = poly[(k + 1) % poly.length]
+        return Math.sign((x2 - x1) * (y - y1) - (y2 - y1) * (x - x1))
+      })
+      return sides.every(v => v >= 0) || sides.every(v => v <= 0)
+    }
+    groups.forEach((g, i) => labelsOf(g).forEach(pt => {
+      const above = groups.slice(i + 1).flatMap(polysOf)
+      assert.ok(!above.some(inside(pt)), `rotation ${rot}: label at ${pt} is covered`)
+    }))
+  }
+})
+
+test('map_theme: light and dark fix the colours, auto follows the device', async () => {
+  const { styleOf } = await import('../src/render.js')
+  assert.ok(styleOf('auto').includes('@media (prefers-color-scheme:dark){'))
+  assert.ok(!styleOf('light').includes('#1F1F1E'))
+  assert.ok(styleOf('dark').includes('.bg{fill:#1F1F1E}') && !styleOf('dark').includes('@media'))
+  assert.ok(renderMap(house, scanners, null, { theme: 'dark' }).includes('.bg{fill:#1F1F1E}'))
 })
 
 test('a room label is the short name on the map', () => {
