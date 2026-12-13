@@ -7,6 +7,11 @@
   shipped seed uses 180 (Patio and Den at the top left).
 - The map frame is cut to the drawing (about 535 px wide, was 680) and the
   text is larger, so the map stays readable at phone width.
+- The floors on the map are stacked with the smallest gap at which no
+  floor covers the floor below: the shapes touch but do not overlap. The
+  gap is computed from the room shapes, so it follows `map_rotation`.
+- Test fix: the end-to-end test waits for the filter to settle after the
+  backfill instead of reading the first tick.
 
 ## 0.5.0
 

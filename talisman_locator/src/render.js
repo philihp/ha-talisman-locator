@@ -2,7 +2,7 @@
 // Floors are stacked bottom (first in rooms.json) to top. All colours are CSS
 // classes with a light palette and a prefers-color-scheme: dark palette, so
 // the picture follows the light or dark mode of the device that shows it.
-import { addIndex, chain, filter, join, keys, map, max, min, reduce, sortBy } from 'ramda'
+import { addIndex, chain, filter, identity, join, keys, map, max, min, range, reduce, sortBy } from 'ramda'
 
 const mapIndexed = addIndex(map)
 const S = 28
@@ -10,7 +10,6 @@ const C = Math.cos(Math.PI / 6) * S
 const H = 0.5 * S
 const OX = 240
 const SLAB = 11
-const FLOOR_GAP = 185
 // The frame is cut to the drawing, so that a narrow screen (a phone shows the
 // picture about 360 px wide) does not spend its width on empty margins.
 const PAD = 14
@@ -130,6 +129,49 @@ export const turnHouse = (house, scanners, marks) => {
   }
 }
 
+// --- floor stacking ---
+// Each floor is drawn as its room polygons plus the slab below them. The gap
+// between two floors is the smallest one at which the floor above does not
+// cover any part of the floor below: the shapes touch but do not overlap.
+// Screen edges of the isometric polygons are never vertical, so the top and
+// bottom of a floor at a screen x are piecewise linear, and the worst x is
+// always at a corner. All in screen units, with the floor at oy = 0.
+
+// [top, bottom] of a polygon at screen x, or null when x misses it.
+const spanAt = x => poly => {
+  const ys = chain(i => {
+    const [x1, y1] = poly[i]
+    const [x2, y2] = poly[(i + 1) % poly.length]
+    if (x1 === x2 || x < Math.min(x1, x2) || x > Math.max(x1, x2)) return []
+    return [y1 + ((x - x1) * (y2 - y1)) / (x2 - x1)]
+  }, [...poly.keys()])
+  return ys.length ? [reduce(min, Infinity, ys), reduce(max, -Infinity, ys)] : null
+}
+
+// Screen polygons of one floor's rooms.
+const screenPolys = rooms => map(r => map(([u, v]) => P(u, v, 0), r.poly), rooms)
+
+// [top, bottom] of a floor at screen x (bottom includes the slab), or null.
+const floorSpanAt = polys => x => {
+  const spans = filter(Boolean, map(spanAt(x), polys))
+  return spans.length
+    ? [reduce(min, Infinity, map(s => s[0], spans)), reduce(max, -Infinity, map(s => s[1], spans)) + SLAB]
+    : null
+}
+
+// The gap (screen y) between the floor below and the floor above.
+export const floorGap = (below, above) => {
+  const lower = screenPolys(below)
+  const upper = screenPolys(above)
+  const xs = map(p => p[0], chain(identity, [...lower, ...upper]))
+  const need = filter(Number.isFinite, map(x => {
+    const l = floorSpanAt(lower)(x)
+    const u = floorSpanAt(upper)(x)
+    return l && u ? u[1] - l[0] : NaN
+  }, xs))
+  return need.length ? reduce(max, 0, need) : 0
+}
+
 // marks: [{ floor, room, position, cloud?, tone?, name? }], caption: string,
 // key: [{ name, tone, text }] (a line per device under the caption, or empty).
 const draw = (house0, scanners0, marks0, caption, key = []) => {
@@ -138,7 +180,14 @@ const draw = (house0, scanners0, marks0, caption, key = []) => {
   const { w, d } = extentOf(rooms)
   const order = sortBy(f => floors[f].floorZ, keys(floors))
   const top = 44 + LINE * key.length
-  const oyOf = f => top + FLOOR_GAP * (order.length - 1 - order.indexOf(f))
+  // The top floor sits at `top`; each floor below sits exactly one gap lower.
+  const roomsOf = f => filter(r => r.floor === f, rooms)
+  const oys = reduce(
+    (acc, i) => ({ ...acc, [order[i]]: acc[order[i + 1]] + floorGap(roomsOf(order[i]), roomsOf(order[i + 1])) }),
+    { [order[order.length - 1]]: top },
+    range(0, order.length - 1).reverse(),
+  )
+  const oyOf = f => oys[f]
   // Frame of the drawing: all room corners, plus the floor names on the left.
   const corners = map(([u, v]) => P(u, v, 0), chain(r => r.poly, rooms))
   const [labelX] = P(0, d, 0)

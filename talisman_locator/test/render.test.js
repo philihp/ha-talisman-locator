@@ -92,3 +92,19 @@ test('the frame is cut to the drawing: every room corner is inside the viewBox',
     assert.ok(w < 600)
   }
 })
+
+test('floorGap: the floor above just touches the floor below, with no overlap', async () => {
+  const { floorGap } = await import('../src/render.js')
+  const square = (x, y, s) => [{ poly: [[x, y], [x + s, y], [x + s, y + s], [x, y + s]] }]
+  // Same square: the gap is its whole screen height (2 * 14 px per metre on the
+  // diagonal) plus the 11 px slab.
+  assert.equal(floorGap(square(0, 0, 1), square(0, 0, 1)), 2 * 14 + 11)
+  // A small room above the far corner of a big floor needs less gap than the
+  // whole big floor: only the part right under it counts.
+  const big = square(0, 0, 4)
+  const small = square(0, 0, 1)
+  assert.ok(floorGap(big, small) < floorGap(big, big))
+  assert.ok(floorGap(big, small) > 0)
+  // Floors that do not share any screen x need no gap.
+  assert.equal(floorGap(square(0, 0, 1), square(10, 0, 1)), 0)
+})
