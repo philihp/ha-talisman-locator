@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.1
+
+- The floors on the map overlap again, so the map is shorter. A floor
+  stops just short of the room names of the floors below it, so every
+  room name stays readable.
+- New option `map_theme` (`auto`, `light`, `dark`). `auto` follows the
+  dark mode of the device. The Home Assistant app does not always pass
+  its dark mode to the image, so set `light` or `dark` to fix the colours.
+
 ## 0.6.0
 
 - The shipped seed is now a fictional example house. The repository no

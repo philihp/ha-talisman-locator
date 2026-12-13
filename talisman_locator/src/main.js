@@ -38,6 +38,7 @@ const windowSeconds = options.window_seconds ?? 60
 const intervalSeconds = options.interval_seconds ?? 10
 const useParticles = (options.position_filter ?? 'particle') === 'particle'
 const backfillMinutes = options.backfill_minutes ?? 30
+const mapTheme = options.map_theme ?? 'auto'
 // The medians come from a window that is longer than the interval, so the
 // same readings come back on many ticks. The evidence exponent counts each
 // reading about once over the window.
@@ -317,7 +318,7 @@ setInterval(() => {
     const key = mapKey(shown)
     const d = devices[id]
     if (key !== d.lastMap || now - d.lastMapAt > 300_000) {
-      const svg = renderMap(config.house, config.scanners, shown && { ...shown, updated: hhmm })
+      const svg = renderMap(config.house, config.scanners, shown && { ...shown, updated: hhmm }, { theme: mapTheme })
       publish({ topic: topics(id).map, payload: svg, retain: true })
       update(id, x => ({ ...x, lastMap: key, lastMapAt: now }))
     }
@@ -326,7 +327,7 @@ setInterval(() => {
     const key = results.map(r => mapKey(r.shown)).join('/')
     if (key !== allMap.key || now - allMap.at > 300_000) {
       const ests = map(r => ({ ...beacons.find(b => b.id === r.id), est: r.shown }), results)
-      publish({ topic: ALL_MAP, payload: renderMapAll(config.house, config.scanners, ests, hhmm), retain: true })
+      publish({ topic: ALL_MAP, payload: renderMapAll(config.house, config.scanners, ests, hhmm, { theme: mapTheme }), retain: true })
       allMap = { key, at: now }
     }
   }

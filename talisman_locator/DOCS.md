@@ -183,6 +183,13 @@ take the median of each `sensor.<beacon>_distance_to_*` over that time,
 and add a spot to `spots.yaml`. To see the leave-one-out test for your
 files, run `npm run fit -- <folder>` in the repository.
 
+### Map colours
+
+The option `map_theme` sets the map colours: `auto` (default) follows the
+dark mode of the device that shows the map, `light` and `dark` fix them.
+In the Home Assistant app, the image does not always follow the dark mode
+of the app. If the map turns light after a refresh, set `map_theme: dark`.
+
 ### Map rotation
 
 `map_rotation` at the top of `rooms.yaml` turns the house around on the
