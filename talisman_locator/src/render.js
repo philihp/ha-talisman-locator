@@ -1,5 +1,5 @@
 // Isometric SVG of the house with the beacon on it. Pure: data in, string out.
-// Floors are stacked bottom (first in rooms.json) to top. All colours are CSS
+// Floors are stacked bottom (first in rooms.yaml) to top. All colours are CSS
 // classes with a light palette and a prefers-color-scheme: dark palette, so
 // the picture follows the light or dark mode of the device that shows it.
 import { addIndex, chain, filter, identity, join, keys, map, max, min, range, reduce, sortBy } from 'ramda'
@@ -67,7 +67,6 @@ const labelPoint = r => {
   return [(b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2]
 }
 
-const SHORT = { 'Guest Bath': 'Guest bath', 'Primary Bath': 'P. bath' }
 
 // Outline of all indoor rooms of the bottom floor, used for the slab sides.
 const slab = (footprint, oy) => {
@@ -207,7 +206,7 @@ const draw = (house0, scanners0, marks0, caption, key = []) => {
     }, rs).join('')
     const labels = map(r => {
       const [x, y] = P(...labelPoint(r), oy)
-      return `<text class="${hereOf(r) ? 'ts on' : 'ts'}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" dominant-baseline="central">${esc(SHORT[r.name] ?? r.name)}</text>`
+      return `<text class="${hereOf(r) ? 'ts on' : 'ts'}" x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" dominant-baseline="central">${esc(r.label ?? r.name)}</text>`
     }, filter(r => r.label !== false, rs)).join('')
     const dots = map(s => {
       const [x, y] = P(s.x, s.y, oy)

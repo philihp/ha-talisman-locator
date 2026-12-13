@@ -1,19 +1,17 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
 import { renderMap } from '../src/render.js'
 import { mergeHouse } from '../src/locate.js'
 
-const load = p => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'))
-const house = load('defaults/rooms.json')
-const { scanners } = load('defaults/scanners.json')
+import { house, scanners } from './support/example.js'
 
 test('renderMap draws every room, the scanners and the beacon', () => {
-  const svg = renderMap(house, scanners, { room: 'Den', floor: '1F', position: [9.5, 4.8, 2.2], updated: '00:44' })
+  const svg = renderMap(house, scanners, { room: 'Living', floor: '1F', position: [7.5, 6, 0.6], updated: '00:44' })
   assert.ok(svg.startsWith('<svg xmlns='))
   assert.equal((svg.match(/<polygon class="(?:teal|gray|out|here)"/g) || []).length, house.rooms.length)
   assert.equal((svg.match(/class="here"/g) || []).length, 1)
-  assert.ok(svg.includes('Den · 1F · 00:44'))
+  assert.ok(svg.includes('Living · 1F · 00:44'))
   assert.ok(svg.includes('<ellipse class="pin"'))
   assert.ok(svg.includes('class="ts on"'))
   assert.ok(svg.includes('prefers-color-scheme:dark'))
@@ -30,15 +28,15 @@ test('renderMap with no estimate has no marker and says so', () => {
 })
 
 test('mergeHouse keeps user values and fills missing keys from defaults', () => {
-  const user = { floors: house.floors, rooms: [{ name: 'Study', floor: '2F', poly: [[0, 0], [1, 0], [1, 1]] }] }
+  const user = { floors: house.floors, rooms: [{ name: 'Office', floor: '2F', poly: [[0, 0], [1, 0], [1, 1]] }] }
   const m = mergeHouse(house, user)
   assert.deepEqual(m.footprint, house.footprint)
   assert.deepEqual(m.rooms[0].poly, [[0, 0], [1, 0], [1, 1]])
-  assert.deepEqual(m.rooms[0].labelAt, [7.8, 5.4])
+  assert.deepEqual(m.rooms[0].labelAt, [8.5, 2])
 })
 
 test('the marker is drawn inside the layer of its own floor', () => {
-  const svg = renderMap(house, scanners, { room: 'Den', floor: '1F', position: [10.86, 2.67, 2.2] })
+  const svg = renderMap(house, scanners, { room: 'Living', floor: '1F', position: [7.5, 6, 0.6] })
   const groups = svg.split('<g>').slice(1)
   const withPin = groups.findIndex(g => g.includes('class="pin"'))
   assert.ok(groups[withPin].includes('>1F</text>'))
@@ -48,15 +46,15 @@ test('renderMapAll draws a pin per device in its own colour, with a key line eac
   const { renderMapAll } = await import('../src/render.js')
   const est = (floor, room, position) => ({ floor, room, position, cloud: [{ floor, x: position[0], y: position[1] }] })
   const svg = renderMapAll(house, scanners, [
-    { name: 'Talisman', tone: 0, est: est('1F', 'Den', [10, 4.5, 1]) },
-    { name: 'Watch', tone: 1, est: est('2F', 'Kitchen', [10.5, 4, 4]) },
+    { name: 'Talisman', tone: 0, est: est('1F', 'Living', [7.5, 6, 0.6]) },
+    { name: 'Watch', tone: 1, est: est('2F', 'Office', [8.5, 2, 4]) },
     { name: 'Phone', tone: 2, est: null },
   ], '08:00 UTC')
   assert.ok(svg.includes('class="pin"'))
   assert.ok(svg.includes('class="pin pin1"'))
   assert.ok(svg.includes('class="pt pt1"'))
   assert.ok(!svg.includes('pin2'.concat('"')))
-  assert.ok(svg.includes('Watch: Kitchen · 2F'))
+  assert.ok(svg.includes('Watch: Office · 2F'))
   assert.ok(svg.includes('Phone: not heard'))
   assert.ok(svg.includes('class="here1"'))
 })
@@ -65,12 +63,13 @@ test('map_rotation 180 turns the house around: the far corner comes to the top',
   const { turnHouse, turnPoint } = await import('../src/render.js')
   assert.deepEqual(turnPoint(180, { w: 14, d: 7.2 })([12, 5, 1]), [2, 7.2 - 5, 1])
   assert.deepEqual(turnPoint(90, { w: 14, d: 7.2 })([12, 5]), [2.2, 12])
-  const marks = [{ floor: '1F', room: 'Den', position: [12, 5, 1], cloud: [{ floor: '1F', x: 12, y: 5 }] }]
+  // The example house is 10 m x 8 m.
+  const marks = [{ floor: '1F', room: 'Living', position: [8, 5, 1], cloud: [{ floor: '1F', x: 8, y: 5 }] }]
   const turned = turnHouse({ ...house, map_rotation: 180 }, scanners, marks)
-  assert.deepEqual(turned.marks[0].position.map(v => +v.toFixed(6)), [2, 2.2, 1])
-  assert.deepEqual([turned.marks[0].cloud[0].x, +turned.marks[0].cloud[0].y.toFixed(6)], [2, 2.2])
-  const den = turned.house.rooms.find(r => r.name === 'Den')
-  assert.ok(den.poly.every(([x, y]) => x <= 14 && y <= 7.2 && x >= 0 && y >= 0))
+  assert.deepEqual(turned.marks[0].position.map(v => +v.toFixed(6)), [2, 3, 1])
+  assert.deepEqual([turned.marks[0].cloud[0].x, +turned.marks[0].cloud[0].y.toFixed(6)], [2, 3])
+  const living = turned.house.rooms.find(r => r.name === 'Living')
+  assert.ok(living.poly.every(([x, y]) => x <= 10 && y <= 8 && x >= 0 && y >= 0))
   assert.equal(turnHouse({ ...house, map_rotation: 0 }, scanners, marks).marks, marks)
   // The drawing changes, and still has every room.
   const flat = renderMap({ ...house, map_rotation: 0 }, scanners, null)
@@ -107,4 +106,11 @@ test('floorGap: the floor above just touches the floor below, with no overlap', 
   assert.ok(floorGap(big, small) > 0)
   // Floors that do not share any screen x need no gap.
   assert.equal(floorGap(square(0, 0, 1), square(10, 0, 1)), 0)
+})
+
+test('a room label is the short name on the map', () => {
+  const labelled = { ...house, rooms: house.rooms.map(r => (r.name === 'Office' ? { ...r, label: 'Study nook' } : r)) }
+  const svg = renderMap(labelled, scanners, null)
+  assert.ok(svg.includes('>Study nook</text>'))
+  assert.ok(!svg.includes('>Office</text>'))
 })

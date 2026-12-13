@@ -1,19 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { all, filter, map, range, reduce, uniq } from 'ramda'
 import {
   effectiveCount, init, isInside, logLikelihood, predict, resample, step, summary, uniforms, weigh, withParticles,
 } from '../src/particle.js'
 import { anchorOf, buildReadings, estimate } from '../src/locate.js'
 
-const load = p => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'))
-const { floors, rooms } = load('defaults/rooms.json')
-const { scanners } = load('defaults/scanners.json')
-const calibration = load('defaults/calibration.json')
-const { spots } = load('calibration/spots.json')
-const footprint = { min: [0, 0], max: [14, 7.2] }
-const config = { floors, rooms, scanners, calibration, footprint }
+import { config, floors, rooms, scanners, spots } from './support/example.js'
 
 // Exact distances from a true point to every placed scanner.
 const readingsAt = ([x, y, z]) => map(
@@ -61,15 +54,15 @@ test('resample copies the only particle with weight', () => {
 })
 
 test('weigh gives the highest weight to the particle at the truth', () => {
-  const truth = { floor: '2F', x: 10.5, y: 4 }
-  const ps = [truth, { floor: '2F', x: 2, y: 2 }, { floor: '3F', x: 10.5, y: 4 }]
-  const w = weigh(floors)(readingsAt([10.5, 4, 4]))(ps)
+  const truth = { floor: '2F', x: 8.5, y: 2 }
+  const ps = [truth, { floor: '2F', x: 2, y: 2 }, { floor: '1F', x: 8.5, y: 2 }]
+  const w = weigh(floors)(readingsAt([8.5, 2, 4]))(ps)
   assert.ok(w[0] > w[1] && w[0] > w[2])
   assert.ok(effectiveCount(w) < 1.5)
 })
 
 test('with exact distances the cloud closes on the truth', () => {
-  const truth = [10.5, 4, 4] // Kitchen, 2F
+  const truth = [8.5, 2, 4] // Office, 2F
   const s = summary(floors)(run(10, 10, readingsAt(truth))(init(config)))
   assert.equal(s.floor, '2F')
   assert.ok(err2d(s.position, truth) < 0.8, `error ${err2d(s.position, truth).toFixed(2)} m`)
@@ -77,8 +70,8 @@ test('with exact distances the cloud closes on the truth', () => {
 })
 
 test('a jump to another floor between two readings is followed', () => {
-  const a = [10.5, 4, 4] // Kitchen, 2F
-  const b = [3, 2, 1] // Garage, 1F
+  const a = [8.5, 2, 4] // Office, 2F
+  const b = [2, 2, 1] // Garage, 1F
   const atA = run(10, 10, readingsAt(a))(init(config))
   const s = summary(floors)(run(4, 10, readingsAt(b))(atA))
   assert.equal(s.floor, '1F')
@@ -86,13 +79,12 @@ test('a jump to another floor between two readings is followed', () => {
 })
 
 test('with no readings the cloud only spreads out', () => {
-  const near = run(10, 10, readingsAt([10.5, 4, 4]))(init(config))
+  const near = run(10, 10, readingsAt([8.5, 2, 4]))(init(config))
   const later = step(config)(10, [])(near)
   assert.ok(summary(floors)(later).spread >= summary(floors)(near).spread)
 })
 
-// The front of the house has no scanners yet, so the Foyer spot is expected to miss.
-const covered = filter(s => s.room !== 'Foyer', spots)
+const covered = spots
 
 test('the recorded spots land on the right floor and within 2 m', () => {
   map(sp => {

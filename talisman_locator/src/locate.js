@@ -57,7 +57,7 @@ export const estimate = config => medians => {
   }
 }
 
-// Fill keys that an older copy of rooms.json in the config folder lacks
+// Fill keys that an older copy of the rooms file lacks
 // (footprint, per-room labelAt) from the shipped defaults. The user's own
 // values always win.
 export const mergeHouse = (defaults, user) => ({

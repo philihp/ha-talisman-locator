@@ -42,9 +42,9 @@ export const snapToRoom = (rooms, floor, p) => {
   return { room: r.name, point: nudged, snapped: true }
 }
 
-// Room bias. A room may claim a strip of a neighbour: { claim: { Basement: 0.6 } }
-// on the Den means a point in the Basement that is at most 0.6 m from the Den
-// counts as the Den. Use it where the solver often stops just short of a
+// Room bias. A room may claim a strip of a neighbour: { claim: { Hall: 0.6 } }
+// on the Living room means a point in the Hall that is at most 0.6 m from the
+// Living room counts as the Living room. Use it where the solver often stops just short of a
 // wall. Returns the claiming room's name, or `room` when nothing claims it.
 export const claimedRoom = (rooms, floor, p, room) => {
   const claims = rooms.filter(r => r.floor === floor && r.name !== room && r.claim?.[room] != null)

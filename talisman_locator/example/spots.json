@@ -1,0 +1,224 @@
+{
+ "_note": "Labelled spots in the example house. Written by tools/example.js from the geometry.",
+ "spots": [
+  {
+   "name": "Garage — workbench",
+   "room": "Garage",
+   "truth": [
+    1.5,
+    2,
+    1
+   ],
+   "medians": {
+    "garage_switch": 3.08,
+    "kitchen_switch": 37.03,
+    "hall_switch": 11.46,
+    "living_lamp": 39.72,
+    "bedroom_switch": 7.44,
+    "office_switch": 38.79,
+    "landing_switch": 9.2,
+    "guest_switch": 30.58,
+    "studio_lamp": 21.07
+   }
+  },
+  {
+   "name": "Kitchen — counter",
+   "room": "Kitchen",
+   "truth": [
+    8,
+    1.5,
+    1
+   ],
+   "medians": {
+    "garage_switch": 22.22,
+    "kitchen_switch": 2.99,
+    "hall_switch": 37.23,
+    "living_lamp": 21.5,
+    "bedroom_switch": 36.57,
+    "office_switch": 10.93,
+    "landing_switch": 27.78,
+    "guest_switch": 29.93,
+    "attic_switch": 24.71
+   }
+  },
+  {
+   "name": "Kitchen — table",
+   "room": "Kitchen",
+   "truth": [
+    5.5,
+    2.5,
+    0.8
+   ],
+   "medians": {
+    "garage_switch": 12.96,
+    "kitchen_switch": 13.1,
+    "hall_switch": 22.04,
+    "living_lamp": 19.21,
+    "bedroom_switch": 22.06,
+    "office_switch": 17.87,
+    "landing_switch": 14.91,
+    "guest_switch": 20.99,
+    "studio_lamp": 34.45,
+    "attic_switch": 29.39
+   }
+  },
+  {
+   "name": "Hall — front door",
+   "room": "Hall",
+   "truth": [
+    1.5,
+    6.5,
+    1
+   ],
+   "medians": {
+    "garage_switch": 21.5,
+    "hall_switch": 2.1,
+    "living_lamp": 25.26,
+    "bedroom_switch": 18.29,
+    "landing_switch": 10.09,
+    "guest_switch": 19.64,
+    "studio_lamp": 37.54
+   }
+  },
+  {
+   "name": "Living — couch",
+   "room": "Living",
+   "truth": [
+    7.5,
+    6,
+    0.6
+   ],
+   "medians": {
+    "garage_switch": 33.19,
+    "kitchen_switch": 16.93,
+    "hall_switch": 28.11,
+    "living_lamp": 3.18,
+    "office_switch": 14.74,
+    "landing_switch": 24.89,
+    "guest_switch": 11.79,
+    "attic_switch": 28.89
+   }
+  },
+  {
+   "name": "Living — window",
+   "room": "Living",
+   "truth": [
+    4.5,
+    7,
+    1
+   ],
+   "medians": {
+    "garage_switch": 28.53,
+    "kitchen_switch": 33.51,
+    "hall_switch": 12.43,
+    "living_lamp": 8.62,
+    "bedroom_switch": 28.92,
+    "office_switch": 27.62,
+    "landing_switch": 14,
+    "guest_switch": 8.13,
+    "attic_switch": 35.78
+   }
+  },
+  {
+   "name": "Bedroom — bed",
+   "room": "Bedroom",
+   "truth": [
+    2.5,
+    2,
+    3.6
+   ],
+   "medians": {
+    "garage_switch": 6.86,
+    "kitchen_switch": 29.61,
+    "hall_switch": 16.97,
+    "living_lamp": 38.43,
+    "bedroom_switch": 4.81,
+    "office_switch": 30.9,
+    "landing_switch": 3.65,
+    "guest_switch": 24.51,
+    "studio_lamp": 10.23,
+    "attic_switch": 33.87
+   }
+  },
+  {
+   "name": "Office — desk",
+   "room": "Office",
+   "truth": [
+    8.5,
+    2,
+    3.8
+   ],
+   "medians": {
+    "garage_switch": 31.9,
+    "kitchen_switch": 6.39,
+    "living_lamp": 23.17,
+    "bedroom_switch": 32.92,
+    "office_switch": 2.4,
+    "landing_switch": 22.86,
+    "guest_switch": 22.48,
+    "studio_lamp": 33.88,
+    "attic_switch": 11.38
+   }
+  },
+  {
+   "name": "Landing — stairs",
+   "room": "Landing",
+   "truth": [
+    2,
+    6,
+    4
+   ],
+   "medians": {
+    "garage_switch": 23.94,
+    "hall_switch": 7.63,
+    "living_lamp": 27.49,
+    "bedroom_switch": 11.89,
+    "office_switch": 35.61,
+    "landing_switch": 2.78,
+    "guest_switch": 11.73,
+    "studio_lamp": 23.16,
+    "attic_switch": 36.4
+   }
+  },
+  {
+   "name": "Guest — bed",
+   "room": "Guest",
+   "truth": [
+    7,
+    6,
+    3.6
+   ],
+   "medians": {
+    "garage_switch": 35.91,
+    "kitchen_switch": 21.7,
+    "hall_switch": 27.12,
+    "living_lamp": 8.08,
+    "bedroom_switch": 33.08,
+    "office_switch": 10.65,
+    "landing_switch": 16.86,
+    "guest_switch": 3.72,
+    "studio_lamp": 36.71,
+    "attic_switch": 14.34
+   }
+  },
+  {
+   "name": "Studio — easel",
+   "room": "Studio",
+   "truth": [
+    2,
+    2.5,
+    7
+   ],
+   "medians": {
+    "garage_switch": 21.24,
+    "hall_switch": 27.49,
+    "bedroom_switch": 7.42,
+    "office_switch": 33.72,
+    "landing_switch": 6.57,
+    "guest_switch": 29.34,
+    "studio_lamp": 4.65,
+    "attic_switch": 32.91
+   }
+  }
+ ]
+}

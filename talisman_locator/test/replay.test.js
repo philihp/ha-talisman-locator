@@ -1,17 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import { chain, map, range, toPairs } from 'ramda'
 import { historySamples, joinLatest, joinWindows, replay } from '../src/replay.js'
 import { init } from '../src/particle.js'
 
-const load = p => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'))
-const { floors, rooms } = load('defaults/rooms.json')
-const { scanners } = load('defaults/scanners.json')
-const calibration = load('defaults/calibration.json')
-const { spots } = load('calibration/spots.json')
-const config = { floors, rooms, scanners, calibration, footprint: { min: [0, 0], max: [14, 7.2] } }
-const spot = name => spots.find(s => s.name.startsWith(name))
+import { config, spot } from './support/example.js'
 
 // Samples of one spot's medians, one per scanner every 10 s, from t0 for n readings.
 const samplesAt = (sp, t0, n) => chain(
@@ -24,19 +17,19 @@ const run = replay({ config, opts, windowSeconds: 60, intervalSeconds: 10 })
 
 test('historySamples reads the compressed history and sorts by time', () => {
   const s = historySamples({
-    'sensor.talisman_distance_to_den_switch': [{ s: '2.5', lu: 20 }, { s: 'unknown', lu: 30 }],
-    'sensor.talisman_distance_to_lamp_switch': [{ s: '7', lc: 10, lu: 25 }],
+    'sensor.talisman_distance_to_living_lamp': [{ s: '2.5', lu: 20 }, { s: 'unknown', lu: 30 }],
+    'sensor.talisman_distance_to_studio_lamp': [{ s: '7', lc: 10, lu: 25 }],
   })
   assert.deepEqual(s, [
-    { key: 'den_switch', value: 2.5, t: 20000 },
-    { key: 'lamp_switch', value: 7, t: 25000 },
-    { key: 'den_switch', value: null, t: 30000 },
+    { key: 'living_lamp', value: 2.5, t: 20000 },
+    { key: 'studio_lamp', value: 7, t: 25000 },
+    { key: 'living_lamp', value: null, t: 30000 },
   ])
   assert.deepEqual(historySamples(null), [])
 })
 
 test('a backfill at one spot ends on that floor with a small spread', () => {
-  const sp = spot('Primary')
+  const sp = spot('Studio')
   const samples = samplesAt(sp, 0, 60)
   const out = run(samples, 0, 600_000, init(config, opts))
   const last = out.path.at(-1)
@@ -46,12 +39,12 @@ test('a backfill at one spot ends on that floor with a small spread', () => {
   assert.ok(last.spread < 1.2)
   // The window and the latest values are ready for the live ticks.
   assert.ok(out.window.length > 0 && out.window.every(s => s.t >= 600_000 - 60_000))
-  assert.equal(out.latest.lamp_switch.value, sp.medians.lamp_switch)
+  assert.equal(out.latest.studio_lamp.value, sp.medians.studio_lamp)
 })
 
 test('a backfill follows a walk from one floor to another', () => {
-  const a = spot('Primary') // 3F
-  const b = spot('Den — couch') // 1F
+  const a = spot('Studio') // 3F
+  const b = spot('Hall') // 1F
   const samples = [...samplesAt(a, 0, 30), ...samplesAt(b, 300_000, 30)]
   const out = run(samples, 0, 600_000, init(config, opts))
   assert.equal(out.path[29].floor, '3F')

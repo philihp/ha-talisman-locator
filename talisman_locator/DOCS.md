@@ -86,9 +86,9 @@ device matches only its own recorded spots.
 A spot in `spots.yaml` can give a time window instead of readings:
 
 ```yaml
-  - name: Den — couch
-    room: Den
-    truth: [10.6, 4.9, 0.6]
+  - name: Living — couch
+    room: Living
+    truth: [7.5, 6, 0.6]
     window: ['2026-12-14T10:00:00Z', '2026-12-14T10:01:00Z']
 ```
 
@@ -159,8 +159,9 @@ If a file does not parse, the add-on keeps the last good version and
 writes the error to its log.
 
 - `rooms.yaml`: floor heights and room polygons. A room can have
-  `claim: { Basement: 0.6 }`. Then a position in the Basement that is
-  0.6 m or less from this room counts as this room.
+  `claim: { Hall: 0.6 }`. Then a position in the Hall that is
+  0.6 m or less from this room counts as this room. A room can have
+  `label: <text>`: a short name for the map.
 - `scanners.yaml`: scanner positions.
 - `spots.yaml`: labelled spots. Each spot has a `name`, a `room`, its
   true position `truth: [x, y, z]` (z above the 1F floor) and the median
@@ -168,7 +169,10 @@ writes the error to its log.
   calibration and the fingerprints from this file. A spot with
   `calibrate: false` is a fingerprint only and is not in the distance fit.
 
-On the first start the add-on writes these files from the shipped seed.
+On the first start the add-on writes these files from the shipped seed:
+a fictional example house (10 m x 8 m on three floors). Replace it with
+your own house. The repository does not hold any real house: your files
+stay in your Home Assistant configuration folder.
 It keeps the rooms, scanners and recorded spots of a version before
 0.3.0 from its old configuration folder
 (`/addon_configs/<id>_talisman_locator/`). After that, the files in
@@ -184,8 +188,8 @@ files, run `npm run fit -- <folder>` in the repository.
 `map_rotation` at the top of `rooms.yaml` turns the house around on the
 map: 0, 90, 180 or 270 degrees. The house turns, not the picture: the
 floors still stack from the bottom up and the text stays upright. With 180,
-the corner with the largest x and y (for this house, the Patio and Den)
-comes to the top left.
+the corner with the largest x and y comes to the top left. Each step of 90 turns the map
+clockwise: to turn it 90 degrees to the left, subtract 90.
 
 ```yaml
 map_rotation: 180

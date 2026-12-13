@@ -19,10 +19,10 @@ test('beaconsOf falls back to the Talisman', () => {
 
 test('entities map to their device, and unfiltered sensors are not ours', () => {
   const of = beaconOfEntity(beaconsOf({ beacons: ['talisman', 'my_apple_watch'] }))
-  assert.equal(of('sensor.talisman_distance_to_den_switch'), 'talisman')
-  assert.equal(of('sensor.my_apple_watch_distance_to_den_switch'), 'my_apple_watch')
-  assert.equal(of('sensor.my_apple_watch_unfiltered_distance_to_den_switch'), null)
-  assert.equal(of('light.den'), null)
-  assert.equal(entityOf('deuterium_ble')('den_switch'), 'sensor.deuterium_ble_distance_to_den_switch')
-  assert.equal(titleOf('my_apple_watch'), 'Philihp s apple watch')
+  assert.equal(of('sensor.talisman_distance_to_living_lamp'), 'talisman')
+  assert.equal(of('sensor.my_apple_watch_distance_to_living_lamp'), 'my_apple_watch')
+  assert.equal(of('sensor.my_apple_watch_unfiltered_distance_to_living_lamp'), null)
+  assert.equal(of('light.living'), null)
+  assert.equal(entityOf('deuterium_ble')('living_lamp'), 'sensor.deuterium_ble_distance_to_living_lamp')
+  assert.equal(titleOf('my_apple_watch'), 'My apple watch')
 })
