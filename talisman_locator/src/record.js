@@ -24,7 +24,7 @@ const windowOf = spot => {
 }
 
 // Each (spot, device) pair that has a window that is over, no readings, no
-// earlier attempt, and is not in the spot's skip list. recorded[key][device] === null marks "asked, nothing".
+// earlier attempt, and is one of the spot's devices (beacons, default all). recorded[key][device] === null marks "asked, nothing".
 // -> [{ key, beacon, start, end }]
 export const missingRecordings = (spots, beacons, recorded, now) => chain(spot => {
   const w = windowOf(spot)

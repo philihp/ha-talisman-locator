@@ -37,9 +37,9 @@ test('pruneRecordings forgets spots that are gone', () => {
   assert.deepEqual(pruneRecordings(r, [survey]), r)
 })
 
-test('skip: a device in the skip list is not recorded and its readings are not used', async () => {
+test('beacons: only the devices a spot lists are recorded and used', async () => {
   const { spotMedians } = await import('../src/fit.js')
-  const spot = { name: 'S', room: 'Hall', truth: [1, 1, 1], window: ['2026-12-13T10:00:00Z', '2026-12-13T10:01:00Z'], skip: ['phone'] }
+  const spot = { name: 'S', room: 'Hall', truth: [1, 1, 1], window: ['2026-12-13T10:00:00Z', '2026-12-13T10:01:00Z'], beacons: ['talisman'] }
   const now = Date.parse('2026-12-13T11:00:00Z')
   const asks = missingRecordings([spot], ['talisman', 'phone'], {}, now)
   assert.deepEqual(asks.map(a => a.beacon), ['talisman'])
@@ -47,4 +47,7 @@ test('skip: a device in the skip list is not recorded and its readings are not u
   const recorded = { [spotKey(spot)]: { talisman: { a: 1 }, phone: { a: 2 } } }
   assert.deepEqual(spotMedians(recorded)('talisman')(spot), { a: 1 })
   assert.equal(spotMedians(recorded)('phone')(spot), null)
+  // Without the key, every device is used.
+  const { beacons, ...all } = spot
+  assert.deepEqual(spotMedians(recorded)('phone')(all), { a: 2 })
 })

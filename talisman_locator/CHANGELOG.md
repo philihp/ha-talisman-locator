@@ -2,9 +2,10 @@
 
 ## 0.6.3
 
-- New spot key `skip: [<beacon>]`: leave a device out of a spot, for
-  example one that was not with you during the window. The add-on takes no
-  readings for it there and ignores any that it took before.
+- New spot key `beacons: [<beacon>, ...]`: the devices to calibrate with
+  that spot, for example only the ones that were with you. The add-on takes
+  readings only for those devices and uses only theirs. Without the key, a
+  spot uses every device.
 
 ## 0.6.2
 

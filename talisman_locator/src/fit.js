@@ -38,9 +38,9 @@ export const LEGACY_BEACON = 'talisman'
 
 export const spotKey = spot => `${spot.name}|${(spot.window ?? []).join('/')}`
 
-// skip: [beacon] on a spot leaves those devices out of it (for example a
-// device that was not with the person during the window).
-export const skips = beacon => spot => (spot.skip ?? []).includes(beacon)
+// beacons: [beacon] on a spot names the devices that were there. Only those
+// devices are calibrated with the spot. Without the key, all devices are.
+export const skips = beacon => spot => Array.isArray(spot.beacons) && !spot.beacons.includes(beacon)
 
 export const spotMedians = (recorded = {}) => beacon => spot =>
   skips(beacon)(spot) ? null

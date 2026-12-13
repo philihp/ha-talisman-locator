@@ -100,9 +100,10 @@ Then it fits the calibrations again. Readings in the spot itself
 (`devices: { <beacon>: { <scanner>: metres } }`) win over recorded ones.
 The older `medians` key holds the Talisman's readings.
 
-If a device was not with you, or its readings do not fit the others, add
-`skip: [<beacon>]` to the spot. The add-on then leaves that device out of
-the spot: it takes no readings for it and does not use any it took.
+To calibrate a spot with only some devices, list them in `beacons`, for
+example `beacons: [talisman, my_apple_watch]` when the phone was not with
+you. The add-on then takes readings only for those devices, and uses only
+theirs. Without `beacons`, a spot uses every device.
 
 ## Particle filter
 
