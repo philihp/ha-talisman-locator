@@ -279,14 +279,16 @@ const draw = (house0, scanners0, marks0, caption, key = [], theme = 'auto') => {
       const [x, y] = P(p.x, p.y, oy)
       return `<circle class="${toned('pt', m.tone)}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.6"/>`
     }, filter(p => p.floor === f, m.cloud ?? [])).join(''), marks).join('')
-    // The beacon lies flat on its own floor, inside that floor's group, so
-    // the floors above cover it the same way they cover the rooms.
-    const pins = map(m => (m.position && m.floor === f
-      ? flatCircle(toned('halo', m.tone), m.position, 0.75, oy)
-        + flatCircle(toned('pin', m.tone), m.position, 0.28, oy, ' stroke-width="2"')
-      : ''), marks).join('')
-    return `<g>${footprint ? slab(footprint, oy) : ''}${shapes}${labels}${dots}${clouds}${pins}${name}</g>`
+    return `<g>${footprint ? slab(footprint, oy) : ''}${shapes}${labels}${dots}${clouds}${name}</g>`
   }
+
+  // The device markers lie flat on their own floor, but are drawn after all
+  // floors, so a floor above never hides one (map_overlap covers the back of
+  // each room). The particle clouds stay in their floor group.
+  const pins = map(m => (m.position && oys[m.floor] != null
+    ? flatCircle(toned('halo', m.tone), m.position, 0.75, oyOf(m.floor))
+      + flatCircle(toned('pin', m.tone), m.position, 0.28, oyOf(m.floor), ' stroke-width="2"')
+    : ''), marks).join('')
 
   const keyLines = mapIndexed((k, i) => {
     const y = 30 + LINE * (i + 1)
@@ -297,7 +299,7 @@ const draw = (house0, scanners0, marks0, caption, key = [], theme = 'auto') => {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${x0} 0 ${width} ${height}">`
     + `${styleOf(theme)}<rect class="bg" x="${x0}" width="${width}" height="${height}" rx="16"/>`
     + `<text class="tb" x="${right}" y="30" text-anchor="end">${caption}</text>${keyLines}`
-    + `${map(floorGroup, order).join('')}</svg>`
+    + `${map(floorGroup, order).join('')}<g class="marks">${pins}</g></svg>`
 }
 
 // house: { floors, rooms, scannerRooms, footprint }, scanners, est (or null)

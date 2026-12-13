@@ -35,12 +35,6 @@ test('mergeHouse keeps user values and fills missing keys from defaults', () => 
   assert.deepEqual(m.rooms[0].labelAt, [8.5, 2])
 })
 
-test('the marker is drawn inside the layer of its own floor', () => {
-  const svg = renderMap(house, scanners, { room: 'Living', floor: '1F', position: [7.5, 6, 0.6] })
-  const groups = svg.split('<g>').slice(1)
-  const withPin = groups.findIndex(g => g.includes('class="pin"'))
-  assert.ok(groups[withPin].includes('>1F</text>'))
-})
 
 test('renderMapAll draws a pin per device in its own colour, with a key line each', async () => {
   const { renderMapAll } = await import('../src/render.js')
@@ -161,4 +155,19 @@ test('a room label is the short name on the map', () => {
   const svg = renderMap(labelled, scanners, null)
   assert.ok(svg.includes('>Study nook</text>'))
   assert.ok(!svg.includes('>Office</text>'))
+})
+
+test('a device marker is drawn above every floor, so a floor above never hides it', async () => {
+  const { renderMapAll } = await import('../src/render.js')
+  // The back corner of the Garage (1F) lies under the 2F floor on the map.
+  const svg = renderMapAll(house, scanners, [
+    { name: 'Talisman', tone: 0, est: { room: 'Garage', floor: '1F', position: [0.5, 0.5, 1] } },
+    { name: 'Watch', tone: 1, est: { room: 'Office', floor: '2F', position: [8.5, 2, 4] } },
+  ], '19:00')
+  const marks = svg.slice(svg.indexOf('<g class="marks">'))
+  const lastFloor = svg.lastIndexOf('<g>')
+  assert.ok(svg.indexOf('<g class="marks">') > lastFloor)
+  assert.equal((marks.match(/class="pin(?: pin1)?"/g) ?? []).length, 2)
+  // No marker is left inside a floor group.
+  assert.ok(!svg.slice(0, svg.indexOf('<g class="marks">')).includes('class="pin'))
 })

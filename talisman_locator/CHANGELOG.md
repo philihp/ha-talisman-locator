@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.3
+
+- The device markers are drawn above all floors. With `map_overlap`, a
+  floor covers the back of the rooms below it, and a device in that strip
+  was hidden. The particle clouds stay under the floors above.
+
 ## 0.6.2
 
 - Less flicker: the map is drawn again only when a device changes room or
