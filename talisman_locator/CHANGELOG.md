@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.7.0
+
+- New map card, `custom:talisman-map-card`. It shows a map image entity
+  in the page with the dark mode of Home Assistant, so the map keeps the
+  colours of the dashboard after each new map and after a refresh. It
+  keeps the old map until the new one is ready, so it does not flicker.
+  The add-on copies the card to `www/talisman-locator/`; add it as a
+  dashboard resource (see the documentation).
+- With `map_theme: auto`, `data-theme="dark"` or `"light"` on the map's
+  `<svg>` now wins over the dark mode of the device.
+- `map_min_move` now defaults to 0: the map is drawn again at each new
+  estimate. An installed add-on keeps the value in its options; set it to
+  0 there to get the new behaviour.
+
 ## 0.6.2
 
 - Less flicker: the map is drawn again only when a device changes room or

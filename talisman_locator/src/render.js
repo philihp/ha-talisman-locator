@@ -53,12 +53,20 @@ const DARK = ''
   + '.pt1{fill:#85B7EB}.here1{fill:#0C447C;stroke:#85B7EB}.pt2{fill:#C9A6EC}.here2{fill:#4B1F7A;stroke:#C9A6EC}.tk{fill:#D3D1C7}'
   + '.ts{fill:#D3D1C7}.ts.on{fill:#F5C4B3}.th,.tb{fill:#F1EFE8}'
 
+// Puts a selector in front of each rule of a style sheet: 'a{x}b{y}' with
+// 'p' becomes 'p a{x}p b{y}'.
+const scoped = prefix => css => css.replace(/(^|\})([^{}]+)\{/g, (_, end, sel) => `${end}${prefix} ${sel}{`)
+
 // theme: 'auto' follows the dark mode of the device (prefers-color-scheme),
 // 'light' and 'dark' fix the colours. An <img> does not always see the dark
 // mode of the page around it (the Home Assistant app shows the image light
-// after a refresh), so a fixed theme is the reliable choice there.
+// after a refresh). So with 'auto', data-theme="dark" or "light" on the <svg>
+// wins over the device: the map card (www/talisman-map-card.js) puts the
+// SVG in the page and sets data-theme from the dark mode of Home Assistant.
 export const styleOf = theme => `<style>${LIGHT}${
-  theme === 'dark' ? DARK : theme === 'light' ? '' : `@media (prefers-color-scheme:dark){${DARK}}`}</style>`
+  theme === 'dark' ? DARK
+    : theme === 'light' ? ''
+      : `@media (prefers-color-scheme:dark){${scoped('svg:not([data-theme=light])')(DARK)}}${scoped('svg[data-theme=dark]')(DARK)}`}</style>`
 
 const bbox = poly => ({
   minX: reduce(min, Infinity, map(p => p[0], poly)),

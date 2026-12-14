@@ -185,11 +185,12 @@ files, run `npm run fit -- <folder>` in the repository.
 
 ### Map updates
 
-The add-on draws the map again when a device changes room or floor, when
-it moves `map_min_move` metres (option, default 1) from where the map
-shows it, and at least every 5 minutes. Each new map makes the dashboard
-load the image again. A larger `map_min_move` gives fewer updates and less
-flicker. A smaller one makes the marker follow small moves.
+By default the add-on draws the map again at each new estimate (every
+`interval_seconds`). The option `map_min_move` (metres, default 0) makes it
+wait until a device changes room or floor or moves that far from where the
+map shows it; the map is still drawn at least every 5 minutes. A picture
+card loads the image again at each new map and can flicker; the map card
+(see Map colours) keeps the old map until the new one is ready.
 
 ### Map overlap
 
@@ -207,8 +208,24 @@ map_overlap: 0.9
 
 The option `map_theme` sets the map colours: `auto` (default) follows the
 dark mode of the device that shows the map, `light` and `dark` fix them.
-In the Home Assistant app, the image does not always follow the dark mode
-of the app. If the map turns light after a refresh, set `map_theme: dark`.
+In the Home Assistant app, a map in a picture card does not always follow
+the dark mode of the app: after a refresh it can come back light.
+
+The map card fixes this. It puts the map in the page and gives it the dark
+mode of Home Assistant, so each new map has the colours of the dashboard.
+The add-on copies the card to `www/talisman-locator/` in the Home
+Assistant config when it starts. To use it:
+
+1. Go to **Settings → Dashboards → ⋮ → Resources** and add
+   `/local/talisman-locator/talisman-map-card.js` as a JavaScript module.
+   After an update of the add-on, add `?v=<version>` to the URL (for
+   example `?v=0.7.0`) so the app loads the new card.
+2. Show the map with the card, with `map_theme: auto`:
+
+```yaml
+type: custom:talisman-map-card
+entity: image.talisman_locator_map_of_all_devices
+```
 
 ### Map rotation
 
