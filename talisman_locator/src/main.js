@@ -19,6 +19,7 @@ import { boundsOf, fitDevices } from './fit.js'
 import { beaconOfEntity, beaconsOf, entityOf } from './beacons.js'
 import { addRecording, mediansOfHistory, missingRecordings } from './record.js'
 import { ensureHouseDir, readHouseDir, versionOf } from './house.js'
+import { CARD_FILE, CARD_URL, installCard } from './card.js'
 
 const VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url))).version
 const S6_ENV = '/run/s6/container_environment/SUPERVISOR_TOKEN'
@@ -39,7 +40,7 @@ const intervalSeconds = options.interval_seconds ?? 10
 const useParticles = (options.position_filter ?? 'particle') === 'particle'
 const backfillMinutes = options.backfill_minutes ?? 30
 const mapTheme = options.map_theme ?? 'auto'
-const moved = mapMoved(options.map_min_move ?? 1)
+const moved = mapMoved(options.map_min_move ?? 0)
 // The medians come from a window that is longer than the interval, so the
 // same readings come back on many ticks. The evidence exponent counts each
 // reading about once over the window.
@@ -81,6 +82,11 @@ const describe = c => ids.map(id => `${id} a=${c.calibrations[id].a} b=${c.calib
 
 const written = ensureHouseDir(HOUSE_DIR, CONFIG_DIR)
 if (written.length) log(`wrote ${written.join(', ')} to ${HOUSE_DIR}`)
+// The map card, served by Home Assistant from its www folder.
+const WWW_DIR = process.env.WWW_DIR ?? '/homeassistant/www'
+try {
+  if (installCard(new URL(`../www/${CARD_FILE}`, import.meta.url), WWW_DIR)) log(`installed the map card as ${CARD_URL}`)
+} catch (e) { log(`could not install the map card in ${WWW_DIR}: ${e.message}`) }
 let config = loadConfig()
 let houseVersion = versionOf(HOUSE_DIR)
 log(`talisman_locator ${VERSION}: devices ${ids.join(', ')}, house ${HOUSE_DIR}, ${config.scanners.length} scanners, window ${windowSeconds}s, `
@@ -314,9 +320,9 @@ setInterval(() => {
   const hhmm = `${new Date(now).toISOString().slice(11, 16)} UTC`
   forEach(({ id, est, choice, fp, shown }) => {
     publish(stateMessage(id, est, now, choice, fp))
-    // Redraw the map only when the room or floor changes or the position
-    // moves map_min_move metres, and at least every 5 minutes so the caption
-    // time stays fresh.
+    // Redraw the map when the room or floor changes or the position moves
+    // map_min_move metres (default 0: every new estimate), and at least
+    // every 5 minutes so the caption time stays fresh.
     const d = devices[id]
     if (moved(d.lastMap, shown) || now - d.lastMapAt > 300_000) {
       const svg = renderMap(config.house, config.scanners, shown && { ...shown, updated: hhmm }, { theme: mapTheme })

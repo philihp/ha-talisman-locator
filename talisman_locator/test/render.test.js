@@ -156,6 +156,16 @@ test('map_theme: light and dark fix the colours, auto follows the device', async
   assert.ok(renderMap(house, scanners, null, { theme: 'dark' }).includes('.bg{fill:#1F1F1E}'))
 })
 
+test('map_theme auto: data-theme on the svg wins over the device', async () => {
+  const { styleOf } = await import('../src/render.js')
+  const css = styleOf('auto')
+  assert.ok(css.includes('@media (prefers-color-scheme:dark){svg:not([data-theme=light]) .bg{fill:#1F1F1E}'))
+  assert.ok(css.includes('}svg[data-theme=dark] .bg{fill:#1F1F1E}'))
+  // Every dark rule is scoped: no bare dark rule is left in the sheet.
+  const rules = css.replace(/<\/?style>/g, '').split('}').filter(r => r.includes('#1F1F1E'))
+  assert.ok(rules.every(r => /svg(:not\(\[data-theme=light\]\)|\[data-theme=dark\]) /.test(r)))
+})
+
 test('a room label is the short name on the map', () => {
   const labelled = { ...house, rooms: house.rooms.map(r => (r.name === 'Office' ? { ...r, label: 'Study nook' } : r)) }
   const svg = renderMap(labelled, scanners, null)

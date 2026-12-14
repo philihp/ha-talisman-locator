@@ -1,5 +1,5 @@
 name: Talisman Locator
-version: "0.6.2"
+version: "0.7.0"
 slug: talisman_locator
 description: Locate BLE beacons, phones and watches from Bermuda distance sensors and publish their rooms and 3D positions over MQTT.
 url: https://github.com/philihp/ha-talisman-locator
@@ -27,7 +27,7 @@ options:
   walk_speed: 1.4
   backfill_minutes: 30
   map_theme: auto
-  map_min_move: 1
+  map_min_move: 0
 schema:
   beacon: str?
   beacons:
