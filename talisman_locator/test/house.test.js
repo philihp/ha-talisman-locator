@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { ensureHouseDir, readHouseDir, seedHouse, versionOf } from '../src/house.js'
+import { ensureDevicesFile, ensureHouseDir, readDevices, readHouseDir, seedHouse, versionOf } from '../src/house.js'
 import { boundsOf, fitHouse, floorOfZ } from '../src/fit.js'
 
 test('ensureHouseDir writes the seed once and keeps the user files', () => {
@@ -14,6 +14,22 @@ test('ensureHouseDir writes the seed once and keeps the user files', () => {
   writeFileSync(join(dir, 'scanners.yaml'), 'scanners: []\n')
   assert.deepEqual(ensureHouseDir(dir, null), [])
   assert.equal(readFileSync(join(dir, 'scanners.yaml'), 'utf8'), 'scanners: []\n')
+})
+
+test('devices.yaml is written once from the options, read back, and watched', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'house-'))
+  assert.equal(readDevices(dir), null)
+  const before = versionOf(dir)
+  assert.equal(ensureDevicesFile(dir, [{ beacon: 'talisman', name: 'Talisman' }]), true)
+  assert.notEqual(versionOf(dir), before)
+  assert.deepEqual(readDevices(dir), [{ beacon: 'talisman', name: 'Talisman' }])
+  // The user's file is kept.
+  writeFileSync(join(dir, 'devices.yaml'), 'devices:\n  - beacon: isutro\n    name: iSutro\n    colour: green\n')
+  assert.equal(ensureDevicesFile(dir, [{ beacon: 'talisman' }]), false)
+  assert.deepEqual(readDevices(dir), [{ beacon: 'isutro', name: 'iSutro', colour: 'green' }])
+  // A file with no devices means: use the add-on options.
+  writeFileSync(join(dir, 'devices.yaml'), 'devices: []\n')
+  assert.equal(readDevices(dir), null)
 })
 
 test('the YAML house reads back the same as the seed', () => {

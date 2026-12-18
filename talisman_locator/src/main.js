@@ -13,12 +13,12 @@ import { blendPosition, matchFingerprint, chooseRoom } from './fingerprint.js'
 import { renderMap, renderMapAll } from './render.js'
 import { historySamples, joinLatest, joinWindows, replay } from './replay.js'
 import {
-  ADDON_AVAILABILITY, ALL_MAP, allMapDiscovery, discoveryMessages, stateMessage, topics, mapDiscovery, mapMoved,
+  ADDON_AVAILABILITY, ALL_MAP, allMapDiscovery, discoveryMessages, removalMessages, stateMessage, topics, mapDiscovery, mapMoved,
 } from './discovery.js'
 import { boundsOf, fitDevices } from './fit.js'
-import { beaconOfEntity, beaconsOf, entityOf } from './beacons.js'
+import { beaconOfEntity, beaconsOf, devicesOf, entityOf, entriesOf, sameDevices } from './beacons.js'
 import { addRecording, mediansOfHistory, missingRecordings } from './record.js'
-import { ensureHouseDir, readHouseDir, versionOf } from './house.js'
+import { DEVICES_FILE, ensureDevicesFile, ensureHouseDir, readDevices, readHouseDir, versionOf } from './house.js'
 import { CARD_FILE, CARD_URL, installCard } from './card.js'
 
 const VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url))).version
@@ -33,8 +33,6 @@ const log = (...a) => console.log(new Date().toISOString(), ...a)
 const readJson = f => JSON.parse(readFileSync(f, 'utf8'))
 
 const options = existsSync(OPTIONS_FILE) ? readJson(OPTIONS_FILE) : {}
-const beacons = beaconsOf(options)
-const ids = beacons.map(b => b.id)
 const windowSeconds = options.window_seconds ?? 60
 const intervalSeconds = options.interval_seconds ?? 10
 const useParticles = (options.position_filter ?? 'particle') === 'particle'
@@ -55,6 +53,15 @@ const particleOpts = {
 // the shipped seed and from the files of an older version in CONFIG_DIR.
 const HOUSE_DIR = options.house_dir ?? process.env.HOUSE_DIR ?? '/homeassistant/talisman_locator'
 const RECORDED_FILE = join(HOUSE_DIR, 'recorded.json')
+
+// The devices: from devices.yaml in the house folder (written from the
+// add-on options on the first start), read again when the file changes.
+if (ensureDevicesFile(HOUSE_DIR, entriesOf(beaconsOf(options)))) log(`wrote ${DEVICES_FILE} to ${HOUSE_DIR} from the add-on options`)
+const readDeviceList = () => devicesOf(readDevices(HOUSE_DIR), options)
+let beacons = readDeviceList()
+let ids = beacons.map(b => b.id)
+let deviceOfEntity = beaconOfEntity(beacons)
+const colours = () => beacons.map(b => b.colour)
 
 // Readings that the add-on took from the history for spots with a window.
 let recorded = {}
@@ -116,17 +123,40 @@ const refit = (why, keepClouds) => {
     log(`could not reload ${HOUSE_DIR}, keeping the last good files: ${e.message}`)
   }
 }
+// A new device list: new entities, a fresh state for new devices, no
+// entities for devices that left. Then a new Home Assistant connection
+// backfills every device and reads its current distances.
+const announceDevices = prev => {
+  const gone = filter(b => !ids.includes(b.id), prev)
+  if (client.connected) {
+    forEach(b => forEach(publish, removalMessages(b.id)), gone)
+    publishDiscovery()
+  }
+  log(`devices: ${ids.join(', ')}${gone.length ? ` (removed ${gone.map(b => b.id).join(', ')})` : ''}`)
+  ha?.dispatchEvent(new Event('close'))
+}
 const reloadIfChanged = () => {
   const v = versionOf(HOUSE_DIR)
   if (v === houseVersion) return
   houseVersion = v
+  let next = beacons
+  try { next = readDeviceList() } catch (e) { log(`could not read ${DEVICES_FILE}, keeping the last good list: ${e.message}`) }
+  const prev = beacons
+  const changed = !sameDevices(next, prev)
+  if (changed) {
+    beacons = next
+    ids = next.map(b => b.id)
+    deviceOfEntity = beaconOfEntity(next)
+    try { config = loadConfig() } catch (e) { log(`could not reload ${HOUSE_DIR}: ${e.message}`) }
+    devices = Object.fromEntries(ids.map(id => [id, devices[id] ?? fresh(id)]))
+  }
   refit(`reloaded ${HOUSE_DIR}`, false)
+  if (changed) announceDevices(prev)
   // A new survey spot may need readings from the history.
-  if (haUp) recordMissing()
+  else if (haUp) recordMissing()
 }
 const choose = chooseRoom(options.fingerprint_threshold ?? 1.2)
 const blend = blendPosition(options.fingerprint_threshold ?? 1.2)
-const deviceOfEntity = beaconOfEntity(beacons)
 
 const push = (entityId, state, t) => {
   const id = deviceOfEntity(entityId)
@@ -153,12 +183,15 @@ const client = mqtt.connect({
 })
 const publish = ({ topic, payload, retain }) => client.publish(topic, payload, { retain })
 
-client.on('connect', () => {
-  log('mqtt connected')
+const publishDiscovery = () => {
   forEach(publish, chain(b => [...discoveryMessages(b.id, VERSION, b.name), mapDiscovery(b.id, VERSION, b.name)], beacons))
   if (beacons.length > 1) publish(allMapDiscovery(VERSION))
   devices = Object.fromEntries(ids.map(id => [id, { ...devices[id], lastMap: null }]))
   allMap = { drawn: null, at: 0 }
+}
+client.on('connect', () => {
+  log('mqtt connected')
+  publishDiscovery()
   publish({ topic: ADDON_AVAILABILITY, payload: 'online', retain: true })
 })
 client.on('error', e => log('mqtt error', e.message))
@@ -326,7 +359,7 @@ setInterval(() => {
     const d = devices[id]
     if (moved(d.lastMap, shown) || now - d.lastMapAt > 300_000) {
       const tone = beacons.find(b => b.id === id)?.tone ?? 0
-      const svg = renderMap(config.house, config.scanners, shown && { ...shown, updated: hhmm }, { theme: mapTheme, tone })
+      const svg = renderMap(config.house, config.scanners, shown && { ...shown, updated: hhmm }, { theme: mapTheme, tone, colours: colours() })
       publish({ topic: topics(id).map, payload: svg, retain: true })
       update(id, x => ({ ...x, lastMap: { est: shown }, lastMapAt: now }))
     }
@@ -335,7 +368,7 @@ setInterval(() => {
     const anyMoved = results.some(r => moved(allMap.drawn && { est: allMap.drawn[r.id] ?? null }, r.shown))
     if (anyMoved || now - allMap.at > 300_000) {
       const ests = map(r => ({ ...beacons.find(b => b.id === r.id), est: r.shown }), results)
-      publish({ topic: ALL_MAP, payload: renderMapAll(config.house, config.scanners, ests, hhmm, { theme: mapTheme }), retain: true })
+      publish({ topic: ALL_MAP, payload: renderMapAll(config.house, config.scanners, ests, hhmm, { theme: mapTheme, colours: colours() }), retain: true })
       allMap = { drawn: Object.fromEntries(results.map(r => [r.id, r.shown])), at: now }
     }
   }

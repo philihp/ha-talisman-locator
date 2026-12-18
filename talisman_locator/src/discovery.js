@@ -137,3 +137,10 @@ export const mapMoved = minMove => (drawn, est) => {
   if (was.floor !== est.floor || was.room !== est.room) return true
   return Math.hypot(was.position[0] - est.position[0], was.position[1] - est.position[1]) >= minMove
 }
+
+// Empty retained configs: Home Assistant removes the entities of a device
+// that left the device list.
+export const removalMessages = beacon => map(
+  m => ({ topic: m.topic, payload: '', retain: true }),
+  [...discoveryMessages(beacon, '', beacon), mapDiscovery(beacon, '', beacon)],
+)

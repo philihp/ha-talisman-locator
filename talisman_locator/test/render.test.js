@@ -45,6 +45,15 @@ test('every device colour has its pin, cloud, room and key styles in light and d
   }
 })
 
+test('a device with its own #rrggbb colour gets that colour on the map', async () => {
+  const { shadesOf } = await import('../src/colours.js')
+  const svg = renderMap(house, scanners, { room: 'Living', floor: '1F', position: [7.5, 6, 0.6] },
+    { tone: 1, colours: [shadesOf('#D85A30'), shadesOf('#123456')], theme: 'light' })
+  assert.ok(svg.includes('class="pin pin1"'))
+  assert.ok(svg.includes('.pin1{fill:#123456}'))
+  assert.ok(!svg.includes('.pin2{'))
+})
+
 test('mergeHouse keeps user values and fills missing keys from defaults', () => {
   const user = { floors: house.floors, rooms: [{ name: 'Office', floor: '2F', poly: [[0, 0], [1, 0], [1, 1]] }] }
   const m = mergeHouse(house, user)

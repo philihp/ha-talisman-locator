@@ -2,7 +2,13 @@
 
 ## 0.8.0
 
-- Five device colours, by the order of `beacons`: orange, blue, purple,
+- The device list is now `devices.yaml` in the house folder, not an
+  add-on option. The add-on reads it again when it changes: a new device
+  needs no restart and no release. On the first start, the add-on writes
+  the file from the `beacons` option. A removed device loses its entities.
+- A device in `devices.yaml` can set `colour`: a palette name or any
+  `#rrggbb`.
+- Five device colours, by the order of the devices: orange, blue, purple,
   green, pink. Before, there were three, and a fourth device took orange
   again.
 - A device's own map now draws the device in its own colour, the same as

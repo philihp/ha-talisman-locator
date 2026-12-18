@@ -3,6 +3,7 @@
 // classes with a light palette and a dark palette (see styleOf), so
 // the picture follows the light or dark mode of the device that shows it.
 import { addIndex, chain, filter, identity, join, keys, map, max, min, range, reduce, sortBy } from 'ramda'
+import { DEFAULT_COLOURS } from './colours.js'
 
 const mapIndexed = addIndex(map)
 const S = 28
@@ -31,18 +32,14 @@ const flatCircle = (cls, [u, v], r, oy, extra = '') => {
 
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
+// Colours of the house. The device colours are not here: deviceCss makes
+// them from each device's shades (colours.js).
 const LIGHT = ''
   + '.bg{fill:#F1EFE8}.s1{fill:#5F5E5A}.s2{fill:#888780}'
   + '.teal{fill:#9FE1CB;stroke:#0F6E56}.gray{fill:#D3D1C7;stroke:#5F5E5A}'
   + '.out{fill:#ffffff;fill-opacity:.5;stroke:#5F5E5A;stroke-dasharray:4 3}'
-  + '.here{fill:#F5C4B3;stroke:#993C1D}'
-  + '.dot{fill:#085041;stroke:#ffffff}.pin{fill:#D85A30;stroke:#ffffff}.halo{fill:#D85A30;fill-opacity:.25}'
-  + '.pt{fill:#993C1D;fill-opacity:.45}'
-  + '.pin1{fill:#185FA5}.halo1{fill:#185FA5}.pt1{fill:#0C447C;fill-opacity:.45}.here1{fill:#B5D4F4;stroke:#0C447C}'
-  + '.pin2{fill:#7F3FBF}.halo2{fill:#7F3FBF}.pt2{fill:#4B1F7A;fill-opacity:.45}.here2{fill:#D9C3F0;stroke:#4B1F7A}'
-  + '.pin3{fill:#639922}.halo3{fill:#639922}.pt3{fill:#3B6D11;fill-opacity:.45}.here3{fill:#C0DD97;stroke:#3B6D11}'
-  + '.pin4{fill:#D4537E}.halo4{fill:#D4537E}.pt4{fill:#993556;fill-opacity:.45}.here4{fill:#F4C0D1;stroke:#993556}'
-  + '.k0{fill:#D85A30}.k1{fill:#185FA5}.k2{fill:#7F3FBF}.k3{fill:#639922}.k4{fill:#D4537E}.tk{font:15px sans-serif;fill:#444441}'
+  + '.dot{fill:#085041;stroke:#ffffff}.pin{stroke:#ffffff}.halo{fill-opacity:.25}'
+  + '.tk{font:15px sans-serif;fill:#444441}'
   + '.ts{font:15px sans-serif;fill:#444441}.ts.on{font-weight:700;fill:#712B13}.th{font:600 17px sans-serif;fill:#2C2C2A}'
   + '.tb{font:600 17px sans-serif;fill:#2C2C2A}'
 // Dark colours. They only override the light ones.
@@ -50,11 +47,21 @@ const DARK = ''
   + '.bg{fill:#1F1F1E}.s1{fill:#2C2C2A}.s2{fill:#444441}'
   + '.teal{fill:#0F5444;stroke:#5DCAA5}.gray{fill:#3A3A38;stroke:#888780}'
   + '.out{fill:#2C2C2A;stroke:#888780}'
-  + '.here{fill:#712B13;stroke:#F0997B}'
-  + '.dot{fill:#9FE1CB;stroke:#1F1F1E}.pin{stroke:#1F1F1E}.pt{fill:#F0997B}'
-  + '.pt1{fill:#85B7EB}.here1{fill:#0C447C;stroke:#85B7EB}.pt2{fill:#C9A6EC}.here2{fill:#4B1F7A;stroke:#C9A6EC}'
-  + '.pt3{fill:#97C459}.here3{fill:#27500A;stroke:#97C459}.pt4{fill:#ED93B1}.here4{fill:#72243E;stroke:#ED93B1}.tk{fill:#D3D1C7}'
+  + '.dot{fill:#9FE1CB;stroke:#1F1F1E}.pin{stroke:#1F1F1E}.tk{fill:#D3D1C7}'
   + '.ts{fill:#D3D1C7}.ts.on{fill:#F5C4B3}.th,.tb{fill:#F1EFE8}'
+
+// The classes of one device colour (tone t): pin, halo, particles, room and
+// key. Tone 0 uses the plain class names ('pin'), tone 1 'pin1', and so on.
+const toneLight = (c, t) => {
+  const s = t ? String(t) : ''
+  return `.pin${s}{fill:${c.pin}}.halo${s}{fill:${c.pin}}.pt${s}{fill:${c.cloud};fill-opacity:.45}`
+    + `.here${s}{fill:${c.room};stroke:${c.edge}}.k${t}{fill:${c.pin}}`
+}
+const toneDark = (c, t) => {
+  const s = t ? String(t) : ''
+  return `.pt${s}{fill:${c.darkCloud}}.here${s}{fill:${c.darkRoom};stroke:${c.darkEdge}}`
+}
+const deviceCss = (tone, colours) => mapIndexed((c, t) => tone(c, t), colours).join('')
 
 // Puts a selector in front of each rule of a style sheet: 'a{x}b{y}' with
 // 'p' becomes 'p a{x}p b{y}'.
@@ -66,10 +73,14 @@ const scoped = prefix => css => css.replace(/(^|\})([^{}]+)\{/g, (_, end, sel) =
 // after a refresh). So with 'auto', data-theme="dark" or "light" on the <svg>
 // wins over the device: the map card (www/talisman-map-card.js) puts the
 // SVG in the page and sets data-theme from the dark mode of Home Assistant.
-export const styleOf = theme => `<style>${LIGHT}${
-  theme === 'dark' ? DARK
-    : theme === 'light' ? ''
-      : `@media (prefers-color-scheme:dark){${scoped('svg:not([data-theme=light])')(DARK)}}${scoped('svg[data-theme=dark]')(DARK)}`}</style>`
+export const styleOf = (theme, colours = DEFAULT_COLOURS) => {
+  const light = LIGHT + deviceCss(toneLight, colours)
+  const dark = DARK + deviceCss(toneDark, colours)
+  return `<style>${light}${
+    theme === 'dark' ? dark
+      : theme === 'light' ? ''
+        : `@media (prefers-color-scheme:dark){${scoped('svg:not([data-theme=light])')(dark)}}${scoped('svg[data-theme=dark]')(dark)}`}</style>`
+}
 
 const bbox = poly => ({
   minX: reduce(min, Infinity, map(p => p[0], poly)),
@@ -101,7 +112,7 @@ const slab = (footprint, oy) => {
   }, footprint).join('')
 }
 
-// Suffix of the CSS classes for a device's tone: '' for 0, '1' to '4'.
+// Suffix of the CSS classes for a device's tone: '' for 0, then '1', '2', ...
 const sfx = tone => (tone ? String(tone) : '')
 // 'pin' for tone 0, 'pin pin1' for tone 1: the base class plus the tone's colours.
 const toned = (base, tone) => (tone ? `${base} ${base}${tone}` : base)
@@ -236,7 +247,7 @@ export const labelGap = (below, above) => {
 
 // marks: [{ floor, room, position, cloud?, tone?, name? }], caption: string,
 // key: [{ name, tone, text }] (a line per device under the caption, or empty).
-const draw = (house0, scanners0, marks0, caption, key = [], theme = 'auto') => {
+const draw = (house0, scanners0, marks0, caption, key = [], theme = 'auto', colours = DEFAULT_COLOURS) => {
   const { house, scanners, marks } = turnHouse(house0, scanners0, marks0)
   const { floors, rooms, scannerRooms = [], footprint } = house
   const { w, d } = extentOf(rooms)
@@ -306,28 +317,29 @@ const draw = (house0, scanners0, marks0, caption, key = [], theme = 'auto') => {
   }, key).join('')
 
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${x0} 0 ${width} ${height}">`
-    + `${styleOf(theme)}<rect class="bg" x="${x0}" width="${width}" height="${height}" rx="16"/>`
+    + `${styleOf(theme, colours)}<rect class="bg" x="${x0}" width="${width}" height="${height}" rx="16"/>`
     + `<text class="tb" x="${right}" y="30" text-anchor="end">${caption}</text>${keyLines}`
     + `${map(floorGroup, order).join('')}</svg>`
 }
 
 // house: { floors, rooms, scannerRooms, footprint }, scanners, est (or null).
-// tone: the device's colour, the same as on the map of all devices.
-export const renderMap = (house, scanners, est, { theme, tone = 0 } = {}) => draw(
+// tone: the device's place in the list; colours: the shades of every device
+// (colours.js), so a device has the same colour here as on the map of all.
+export const renderMap = (house, scanners, est, { theme, tone = 0, colours = DEFAULT_COLOURS } = {}) => draw(
   house, scanners, est ? [{ ...est, tone }] : [],
   est
     ? `${esc(est.room ?? 'unknown')} · ${esc(est.floor)}${est.updated ? ` · ${esc(est.updated)}` : ''}`
     : 'Not heard by any scanner',
-  [], theme,
+  [], theme, colours,
 )
 
 // All devices on one map. ests: [{ name, tone, est (or null) }], updated: string.
-export const renderMapAll = (house, scanners, ests, updated, { theme } = {}) => draw(
+export const renderMapAll = (house, scanners, ests, updated, { theme, colours = DEFAULT_COLOURS } = {}) => draw(
   house, scanners,
   map(e => ({ ...e.est, tone: e.tone }), filter(e => e.est, ests)),
   esc(updated ? `All devices · ${updated}` : 'All devices'),
   map(e => ({
     name: e.name, tone: e.tone, text: e.est ? `${e.est.room ?? 'unknown'} · ${e.est.floor}` : 'not heard',
   }), ests),
-  theme,
+  theme, colours,
 )
