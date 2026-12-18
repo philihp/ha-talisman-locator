@@ -40,7 +40,9 @@ const LIGHT = ''
   + '.pt{fill:#993C1D;fill-opacity:.45}'
   + '.pin1{fill:#185FA5}.halo1{fill:#185FA5}.pt1{fill:#0C447C;fill-opacity:.45}.here1{fill:#B5D4F4;stroke:#0C447C}'
   + '.pin2{fill:#7F3FBF}.halo2{fill:#7F3FBF}.pt2{fill:#4B1F7A;fill-opacity:.45}.here2{fill:#D9C3F0;stroke:#4B1F7A}'
-  + '.k0{fill:#D85A30}.k1{fill:#185FA5}.k2{fill:#7F3FBF}.tk{font:15px sans-serif;fill:#444441}'
+  + '.pin3{fill:#639922}.halo3{fill:#639922}.pt3{fill:#3B6D11;fill-opacity:.45}.here3{fill:#C0DD97;stroke:#3B6D11}'
+  + '.pin4{fill:#D4537E}.halo4{fill:#D4537E}.pt4{fill:#993556;fill-opacity:.45}.here4{fill:#F4C0D1;stroke:#993556}'
+  + '.k0{fill:#D85A30}.k1{fill:#185FA5}.k2{fill:#7F3FBF}.k3{fill:#639922}.k4{fill:#D4537E}.tk{font:15px sans-serif;fill:#444441}'
   + '.ts{font:15px sans-serif;fill:#444441}.ts.on{font-weight:700;fill:#712B13}.th{font:600 17px sans-serif;fill:#2C2C2A}'
   + '.tb{font:600 17px sans-serif;fill:#2C2C2A}'
 // Dark colours. They only override the light ones.
@@ -50,7 +52,8 @@ const DARK = ''
   + '.out{fill:#2C2C2A;stroke:#888780}'
   + '.here{fill:#712B13;stroke:#F0997B}'
   + '.dot{fill:#9FE1CB;stroke:#1F1F1E}.pin{stroke:#1F1F1E}.pt{fill:#F0997B}'
-  + '.pt1{fill:#85B7EB}.here1{fill:#0C447C;stroke:#85B7EB}.pt2{fill:#C9A6EC}.here2{fill:#4B1F7A;stroke:#C9A6EC}.tk{fill:#D3D1C7}'
+  + '.pt1{fill:#85B7EB}.here1{fill:#0C447C;stroke:#85B7EB}.pt2{fill:#C9A6EC}.here2{fill:#4B1F7A;stroke:#C9A6EC}'
+  + '.pt3{fill:#97C459}.here3{fill:#27500A;stroke:#97C459}.pt4{fill:#ED93B1}.here4{fill:#72243E;stroke:#ED93B1}.tk{fill:#D3D1C7}'
   + '.ts{fill:#D3D1C7}.ts.on{fill:#F5C4B3}.th,.tb{fill:#F1EFE8}'
 
 // Puts a selector in front of each rule of a style sheet: 'a{x}b{y}' with
@@ -98,7 +101,7 @@ const slab = (footprint, oy) => {
   }, footprint).join('')
 }
 
-// Suffix of the CSS classes for a device's tone: '' for 0, '1', '2'.
+// Suffix of the CSS classes for a device's tone: '' for 0, '1' to '4'.
 const sfx = tone => (tone ? String(tone) : '')
 // 'pin' for tone 0, 'pin pin1' for tone 1: the base class plus the tone's colours.
 const toned = (base, tone) => (tone ? `${base} ${base}${tone}` : base)
@@ -308,9 +311,10 @@ const draw = (house0, scanners0, marks0, caption, key = [], theme = 'auto') => {
     + `${map(floorGroup, order).join('')}</svg>`
 }
 
-// house: { floors, rooms, scannerRooms, footprint }, scanners, est (or null)
-export const renderMap = (house, scanners, est, { theme } = {}) => draw(
-  house, scanners, est ? [{ ...est, tone: 0 }] : [],
+// house: { floors, rooms, scannerRooms, footprint }, scanners, est (or null).
+// tone: the device's colour, the same as on the map of all devices.
+export const renderMap = (house, scanners, est, { theme, tone = 0 } = {}) => draw(
+  house, scanners, est ? [{ ...est, tone }] : [],
   est
     ? `${esc(est.room ?? 'unknown')} · ${esc(est.floor)}${est.updated ? ` · ${esc(est.updated)}` : ''}`
     : 'Not heard by any scanner',

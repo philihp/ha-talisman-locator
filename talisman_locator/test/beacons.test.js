@@ -12,6 +12,11 @@ test('beaconsOf reads the list, keeps the old single option first, and drops rep
   assert.deepEqual(b.map(x => x.tone), [0, 1, 2])
 })
 
+test('five devices get five colours, and a sixth takes the first again', () => {
+  const b = beaconsOf({ beacons: ['talisman', 'watch', 'phone', 'isutro', 'amulet', 'spare'] })
+  assert.deepEqual(b.map(x => x.tone), [0, 1, 2, 3, 4, 0])
+})
+
 test('beaconsOf falls back to the Talisman', () => {
   assert.deepEqual(beaconsOf({}).map(x => x.id), ['talisman'])
   assert.deepEqual(beaconsOf({ beacons: [] }).map(x => x.id), ['talisman'])

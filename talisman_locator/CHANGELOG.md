@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.0
+
+- Five device colours, by the order of `beacons`: orange, blue, purple,
+  green, pink. Before, there were three, and a fourth device took orange
+  again.
+- A device's own map now draws the device in its own colour, the same as
+  on the map of all devices. Before, every device's own map was orange.
+
 ## 0.7.0
 
 - New map card, `custom:talisman-map-card`. It shows a map image entity

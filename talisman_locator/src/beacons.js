@@ -6,6 +6,10 @@ import { addIndex, filter, isNil, join, map, pipe, reject, split, uniqBy, prop, 
 
 const mapIndexed = addIndex(map)
 
+// Number of device colours on the maps (render.js): orange, blue, purple,
+// green, pink. A sixth device takes the first colour again.
+export const TONES = 5
+
 // my_apple_watch -> My apple watch
 export const titleOf = pipe(split('_'), filter(Boolean), join(' '), s => (s ? toUpper(s[0]) + s.slice(1) : s))
 
@@ -16,7 +20,7 @@ export const beaconsOf = options => pipe(
   reject(b => isNil(b.id) || b.id === ''),
   uniqBy(prop('id')),
   list => (list.length ? list : [{ id: 'talisman' }]),
-  mapIndexed((b, i) => ({ id: b.id, name: b.name || titleOf(b.id), tone: i % 3 })),
+  mapIndexed((b, i) => ({ id: b.id, name: b.name || titleOf(b.id), tone: i % TONES })),
 )(options ?? {})
 
 // The distance sensor of one device for one scanner key.

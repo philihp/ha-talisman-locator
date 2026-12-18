@@ -325,7 +325,8 @@ setInterval(() => {
     // every 5 minutes so the caption time stays fresh.
     const d = devices[id]
     if (moved(d.lastMap, shown) || now - d.lastMapAt > 300_000) {
-      const svg = renderMap(config.house, config.scanners, shown && { ...shown, updated: hhmm }, { theme: mapTheme })
+      const tone = beacons.find(b => b.id === id)?.tone ?? 0
+      const svg = renderMap(config.house, config.scanners, shown && { ...shown, updated: hhmm }, { theme: mapTheme, tone })
       publish({ topic: topics(id).map, payload: svg, retain: true })
       update(id, x => ({ ...x, lastMap: { est: shown }, lastMapAt: now }))
     }

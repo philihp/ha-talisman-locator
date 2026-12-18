@@ -27,6 +27,24 @@ test('renderMap with no estimate has no marker and says so', () => {
   assert.ok(svg.includes('Not heard by any scanner'))
 })
 
+test('renderMap draws the device in its own colour', () => {
+  const svg = renderMap(house, scanners, { room: 'Living', floor: '1F', position: [7.5, 6, 0.6] }, { tone: 3 })
+  assert.ok(svg.includes('class="pin pin3"'))
+  assert.ok(svg.includes('class="halo halo3"'))
+  assert.ok(svg.includes('class="here3"'))
+  assert.ok(!svg.includes('class="pin"'))
+})
+
+test('every device colour has its pin, cloud, room and key styles in light and dark', () => {
+  const svg = renderMap(house, scanners, null)
+  const style = svg.slice(0, svg.indexOf('</style>'))
+  for (const t of [1, 2, 3, 4]) {
+    for (const c of [`.pin${t}{`, `.halo${t}{`, `.pt${t}{`, `.here${t}{`, `.k${t}{`]) assert.ok(style.includes(c), c)
+    // The dark palette repeats the cloud and the room of each colour.
+    assert.equal(style.split(`.here${t}{`).length - 1, 3, `.here${t}: light once, dark twice (media query and data-theme)`)
+  }
+})
+
 test('mergeHouse keeps user values and fills missing keys from defaults', () => {
   const user = { floors: house.floors, rooms: [{ name: 'Office', floor: '2F', poly: [[0, 0], [1, 0], [1, 1]] }] }
   const m = mergeHouse(house, user)

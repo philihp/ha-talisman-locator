@@ -66,6 +66,10 @@ Each device gets its own sensors, its own map and its own particle filter.
 With more than one device, the add-on also publishes "Map of all
 devices", with one colour for each device.
 
+The colours go by the order of `beacons`: orange, blue, purple, green,
+pink. A sixth device takes orange again. A device's own map uses the same
+colour as the map of all devices, so the Watch is blue on both.
+
 ### Calibration for each device
 
 Each device sends at its own power and is carried in its own way, so its
@@ -219,7 +223,7 @@ Assistant config when it starts. To use it:
 1. Go to **Settings → Dashboards → ⋮ → Resources** and add
    `/local/talisman-locator/talisman-map-card.js` as a JavaScript module.
    After an update of the add-on, add `?v=<version>` to the URL (for
-   example `?v=0.7.0`) so the app loads the new card.
+   example `?v=0.8.0`) so the app loads the new card.
 2. Show the map with the card, with `map_theme: auto`:
 
 ```yaml
