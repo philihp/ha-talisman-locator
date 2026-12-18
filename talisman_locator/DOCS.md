@@ -34,7 +34,7 @@ Home Assistant discovers the result as one device with these sensors:
 
 | Option | Default | Description |
 |---|---|---|
-| `beacons` | `talisman` | The devices to locate. Each entry has `beacon` (the device's name in its Bermuda entity IDs: `sensor.<beacon>_distance_to_<scanner>`) and an optional `name` for Home Assistant. See "Several devices". |
+| `beacons` | `talisman` | Used once: on the first start, the add-on writes `devices.yaml` in the house folder from this list. After that, `devices.yaml` is the device list. See "Several devices". |
 | `beacon` | (none) | Older single-device option. If set, this device comes first. |
 | `window_seconds` | `60` | Length of the median window. |
 | `interval_seconds` | `10` | Time between two published estimates. |
@@ -47,24 +47,43 @@ Home Assistant discovers the result as one device with these sensors:
 
 ## Several devices
 
-The add-on can locate a beacon, a phone and a watch at the same time.
-Each device needs per-scanner distance sensors in Bermuda (for a phone or
-a watch, through the Private BLE Device integration). Bermuda creates the
-"Distance to …" sensors disabled: enable them. Example:
+The add-on can locate beacons, phones and watches at the same time. Each
+device needs per-scanner distance sensors in Bermuda (for a phone or a
+watch, through the Private BLE Device integration). Bermuda creates the
+"Distance to …" sensors disabled: enable them.
+
+The device list is `devices.yaml` in the house folder, next to
+`rooms.yaml`. The add-on reads it again when it changes, so a new device
+needs no restart, no new option and no new release. On the first start of
+0.8.0 the add-on writes this file from the `beacons` option; from then on
+the file is the list. Example:
 
 ```yaml
-beacons:
+devices:
   - beacon: talisman
     name: Talisman
   - beacon: my_apple_watch
     name: Watch
   - beacon: deuterium_ble
     name: Phone
+  - beacon: isutro
+    name: iSutro
+    colour: green
 ```
 
-Each device gets its own sensors, its own map and its own particle filter.
-With more than one device, the add-on also publishes "Map of all
-devices", with one colour for each device.
+- `beacon`: the device's name in its Bermuda entity IDs
+  (`sensor.<beacon>_distance_to_<scanner>`).
+- `name`: the name in Home Assistant (`sensor.<name>_locator_room`) and on
+  the maps.
+- `colour` (optional): `orange`, `blue`, `purple`, `green`, `pink`, or any
+  `#rrggbb`. Without it, a device takes the colour of its place in the
+  list, in that order, and the sixth device takes orange again. A device's
+  own map uses the same colour as the map of all devices.
+
+A device that you remove from the file loses its entities in Home
+Assistant. Each device gets its own sensors, its own map and its own
+particle filter. With more than one device, the add-on also publishes
+"Map of all devices", with one colour for each device.
 
 ### Calibration for each device
 
@@ -219,7 +238,7 @@ Assistant config when it starts. To use it:
 1. Go to **Settings → Dashboards → ⋮ → Resources** and add
    `/local/talisman-locator/talisman-map-card.js` as a JavaScript module.
    After an update of the add-on, add `?v=<version>` to the URL (for
-   example `?v=0.7.0`) so the app loads the new card.
+   example `?v=0.8.0`) so the app loads the new card.
 2. Show the map with the card, with `map_theme: auto`:
 
 ```yaml
