@@ -35,8 +35,9 @@ const HEADERS = {
     + '# and the fingerprints from this file when it starts and when the file changes.\n'
     + '# truth: [x, y, z] (z above the 1F floor). medians: Bermuda distance per scanner key.\n'
     + '# calibrate: false keeps a spot out of the distance fit (fingerprint only).\n'
-    + '# A survey spot can give window: [start, end] instead of medians: the add-on\n'
-    + '# takes every device\'s readings in that window from the history.\n',
+    + '# A survey spot can give window: [start, end] instead of medians, and\n'
+    + '# with: [device, ...], the devices that were there: the add-on takes the\n'
+    + '# readings of those devices only in that window from the history.\n',
 }
 
 // The shipped seed: the fictional example house in the example folder. The

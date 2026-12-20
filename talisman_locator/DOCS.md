@@ -109,11 +109,16 @@ A spot in `spots.yaml` can give a time window instead of readings:
     room: Living
     truth: [7.5, 6, 0.6]
     window: ['2026-12-14T10:00:00Z', '2026-12-14T10:01:00Z']
+    with: [talisman, philihp_s_apple_watch]
 ```
 
-Stand at `truth` with all the devices for the whole window. When the
-window is over, the add-on takes each device's readings in that window
-from the Home Assistant history. It keeps them in `recorded.json` next to
+`with` lists the devices (by `beacon`) that were at `truth` for the
+whole window. When the window is over, the add-on takes the readings of
+those devices only from the Home Assistant history. It records no other
+device, so each device has its own surveys: a device that was somewhere
+else does not get readings for this spot. A spot without `with` keeps
+the readings that it already has, but the add-on records no new device
+for it. It keeps them in `recorded.json` next to
 `spots.yaml`, because the recorder deletes old history after some days.
 Then it fits the calibrations again. Readings in the spot itself
 (`devices: { <beacon>: { <scanner>: metres } }`) win over recorded ones.

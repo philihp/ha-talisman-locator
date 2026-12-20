@@ -4,12 +4,12 @@ import { addRecording, mediansOfHistory, missingRecordings, pruneRecordings } fr
 import { spotKey } from '../src/fit.js'
 
 const t0 = Date.parse('2026-12-14T10:00:00Z')
-const survey = { name: 'Living — couch', room: 'Living', truth: [7.5, 6, 0.6], window: ['2026-12-14T10:00:00Z', '2026-12-14T10:01:00Z'] }
+const survey = { name: 'Living — couch', room: 'Living', truth: [7.5, 6, 0.6], window: ['2026-12-14T10:00:00Z', '2026-12-14T10:01:00Z'], with: ['talisman', 'watch'] }
 const legacy = { name: 'Kitchen', room: 'Kitchen', truth: [10.5, 4, 4], window: ['2026-12-11T19:44:11Z', '2026-12-11T19:45:15Z'], medians: { a: 1 } }
 
-test('missingRecordings asks for every device of a finished window that has no readings', () => {
-  const m = missingRecordings([survey, legacy], ['talisman', 'watch'], {}, t0 + 120_000)
-  assert.deepEqual(m.map(x => `${x.key.split('|')[0]}:${x.beacon}`), ['Living — couch:talisman', 'Living — couch:watch', 'Kitchen:watch'])
+test('missingRecordings asks for each device in `with` of a finished window that has no readings', () => {
+  const m = missingRecordings([survey, legacy], ['talisman', 'watch', 'dog'], {}, t0 + 120_000)
+  assert.deepEqual(m.map(x => `${x.key.split('|')[0]}:${x.beacon}`), ['Living — couch:talisman', 'Living — couch:watch'])
   assert.equal(m[0].start, t0)
   assert.equal(m[0].end, t0 + 60_000)
 })
@@ -35,4 +35,9 @@ test('pruneRecordings forgets spots that are gone', () => {
   const r = addRecording({}, spotKey(survey), 'watch', { a: 1 })
   assert.deepEqual(pruneRecordings(r, [legacy]), {})
   assert.deepEqual(pruneRecordings(r, [survey]), r)
+})
+
+test('missingRecordings records no device for a spot without `with`', () => {
+  const { with: _, ...noList } = survey
+  assert.deepEqual(missingRecordings([noList], ['talisman', 'watch'], {}, t0 + 120_000), [])
 })

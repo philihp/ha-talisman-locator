@@ -114,12 +114,12 @@ test('main publishes discovery and a Living estimate, then goes offline on SIGTE
   assert.ok(await waitFor(() => seen['talisman_locator/map']?.includes('Watch: ')), 'no shared map')
   assert.equal(seen['talisman_locator/availability'], 'online')
 
-  // A survey spot with only a window: the add-on takes both devices'
-  // readings from the history and keeps them in recorded.json.
+  // A survey spot with only a window: the add-on takes the readings of the devices in `with`
+  // from the history and keeps them in recorded.json.
   const spotsFile = join(dir, 'house', 'spots.yaml')
   const start = new Date(Date.now() - 300_000).toISOString()
   const end = new Date(Date.now() - 240_000).toISOString()
-  writeFileSync(spotsFile, `${readFileSync(spotsFile, 'utf8')}  - name: Living survey\n    room: Living\n    truth: [7.5, 6, 0.6]\n    window: ['${start}', '${end}']\n`)
+  writeFileSync(spotsFile, `${readFileSync(spotsFile, 'utf8')}  - name: Living survey\n    room: Living\n    truth: [7.5, 6, 0.6]\n    window: ['${start}', '${end}']\n    with: [talisman, watch]\n`)
   const recordedFile = join(dir, 'house', 'recorded.json')
   const recordedOk = () => {
     try {
