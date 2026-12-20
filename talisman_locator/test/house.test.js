@@ -92,3 +92,15 @@ test('fitDevices: the Talisman stays the reference, other devices start from it'
   assert.ok(some.calibrations.watch.a < some.calibrations.talisman.a)
   assert.equal(some.calibrations.talisman.a, none.calibrations.talisman.a)
 })
+
+test('fitDevices: a device not in a spot\'s `with` gets no readings there', async () => {
+  const { fitDevices, spotKey } = await import('../src/fit.js')
+  const { house, scanners, spots } = seedHouse()
+  const listed = spots.map((s, i) => (i < 3 ? { ...s, with: ['talisman'] } : s))
+  const recorded = Object.fromEntries(listed.slice(0, 3).map(s => [spotKey(s), {
+    dog: Object.fromEntries(Object.entries(s.medians).map(([k, v]) => [k, v * 3])),
+  }]))
+  const fit = fitDevices(house, scanners, listed, ['talisman', 'dog'], recorded)
+  assert.equal(fit.fingerprints.dog.length, 0)
+  assert.deepEqual(fit.calibrations.dog, fit.calibrations.talisman)
+})

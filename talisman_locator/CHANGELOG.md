@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.0
+
+- A survey spot lists the devices that were at it: `with: [talisman, ...]`.
+  When the window is over, the add-on records only those devices. Before,
+  it recorded every device in `devices.yaml`, so a device that was
+  somewhere else (a dog's collar, say) got readings for the wrong place.
+- A device that is not in a spot's `with` has no readings at that spot,
+  for the calibration and for the fingerprints.
+- A spot with a window and no `with` keeps the readings that it already
+  has, but the add-on records no new device for it. Add `with` to record
+  a device that you add later.
+
 ## 0.8.0
 
 - The device list is now `devices.yaml` in the house folder, not an

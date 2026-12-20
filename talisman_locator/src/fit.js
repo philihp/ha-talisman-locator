@@ -3,7 +3,7 @@
 // change of spots.yaml, and by tools/fit.js for the leave-one-out report.
 // A spot: { name, room, truth: [x, y, z], medians: { key: metres }, calibrate? }
 // A spot with calibrate: false is only a fingerprint: it is not in the fit.
-import { chain, filter, fromPairs, map, pipe, reduce, reject, toPairs } from 'ramda'
+import { chain, filter, fromPairs, includes, map, pipe, propSatisfies, reduce, reject, toPairs } from 'ramda'
 import { fitDevice, fitPerScanner, identityCalibration } from './calibration.js'
 import { estimate, keyOfEntity, anchorOf } from './locate.js'
 import { median } from './window.js'
@@ -38,11 +38,22 @@ export const LEGACY_BEACON = 'talisman'
 
 export const spotKey = spot => `${spot.name}|${(spot.window ?? []).join('/')}`
 
-export const spotMedians = (recorded = {}) => beacon => spot =>
+// The devices that were at a spot: `with: [device, ...]`. A device that is
+// not in the list has no readings at that spot, even if the add-on recorded
+// some, because each device must have its own surveys. A spot without `with`
+// keeps the readings it already has (the first spots), but the add-on
+// records no new device for it (see record.js).
+export const listsDevices = propSatisfies(Array.isArray, 'with')
+export const wasAt = beacon => spot => !listsDevices(spot) || includes(beacon, spot.with)
+
+const readingsOf = (recorded, beacon, spot) =>
   spot.devices?.[beacon]
   ?? recorded[spotKey(spot)]?.[beacon]
   ?? ((spot.beacon ?? LEGACY_BEACON) === beacon ? spot.medians : undefined)
   ?? null
+
+export const spotMedians = (recorded = {}) => beacon => spot =>
+  wasAt(beacon)(spot) ? readingsOf(recorded, beacon, spot) : null
 
 const roundCal = cal => ({ a: round4(cal.a), b: round4(cal.b), offsets: map(round4, cal.offsets ?? {}) })
 
